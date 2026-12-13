@@ -1,0 +1,2449 @@
+<!doctype html>
+<html lang="zh-Hant-HK">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<meta name="description" content="Poker Chip Scorer for home games: buy-ins, rebuys, live scoreboard and automatic who-pays-whom settlement. Poker 籌碼計分器：開局、買入補碼、即時計分表，完場自動計邊個俾邊個。" />
+<link rel="icon" href="data:," />
+<title>Poker Chip Scorer · Poker 籌碼計分器</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#07271d; --surface:#0b3d2e; --surface-2:#0e4a38;
+    --text:#f5efe0; --dim:#b8ab8a; --border:rgba(212,175,55,.28);
+    --accent:#d4af37; --on-accent:#231a02; --win:#e8c65a; --lose:#f08a7d;
+    --radius:16px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; color:var(--text); min-height:100vh;
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang HK","PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;
+    background:
+      radial-gradient(ellipse 90% 55% at 50% -5%, color-mix(in srgb, var(--surface-2) 75%, transparent), transparent 65%),
+      radial-gradient(ellipse 120% 80% at 50% 115%, rgba(0,0,0,.5), transparent 60%),
+      var(--bg);
+    transition:background-color .3s ease;
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  .serif{font-family:"Noto Serif TC","Songti TC","PMingLiU",serif}
+  button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]){min-height:2.25rem}
+  input[type="number"]::-webkit-outer-spin-button,input[type="number"]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  input[type="number"]{-moz-appearance:textfield;appearance:textfield}
+  button{font:inherit;cursor:pointer;color:inherit;background:none;border:none;padding:0}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  svg.ic{width:1rem;height:1rem;flex:none;vertical-align:-2px}
+  .wrap{max-width:72rem;margin:0 auto;padding:1.25rem 1rem 7rem}
+  @media(min-width:1024px){.wrap{padding-bottom:2.5rem}}
+
+  .intro{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;margin-bottom:1.25rem}
+  .intro h1{font-size:1.5rem;font-weight:900;letter-spacing:.02em;margin:0}
+  .intro p{margin:.25rem 0 0;font-size:.875rem;color:var(--dim)}
+  .intro-side{display:flex;align-items:center;gap:.75rem;flex:none}
+  .chip-row{display:none;gap:.375rem}
+  @media(min-width:640px){.chip-row{display:flex}}
+  .chip-disc{
+    border-radius:9999px;border:3px dashed rgba(245,239,224,.85);
+    box-shadow:inset 0 0 0 2px rgba(0,0,0,.25),0 2px 6px rgba(0,0,0,.45);
+    display:grid;place-items:center;color:#fff;font-weight:800;flex:none;
+  }
+  .pro-pill{
+    display:inline-flex;align-items:center;gap:.375rem;border-radius:9999px;
+    background:var(--accent);color:var(--on-accent);padding:.5rem 1rem;
+    font-size:.875rem;font-weight:900;text-decoration:none;min-height:2.75rem;
+    transition:filter .15s,transform .1s;
+  }
+  .pro-pill:hover{filter:brightness(1.1)} .pro-pill:active{transform:scale(.98)}
+  .lang-toggle{display:inline-flex;flex:none;border:1px solid var(--border);border-radius:9999px;padding:.25rem;background:rgba(0,0,0,.3)}
+  .lang-toggle button{border-radius:9999px;padding:.375rem .75rem;font-size:.8125rem;font-weight:800;color:var(--dim);min-height:2.25rem;transition:background .15s,color .15s}
+  .lang-toggle button.on{background:var(--accent);color:var(--on-accent)}
+  .intl-box{margin-top:1rem;border:1px dashed color-mix(in srgb, var(--accent) 45%, transparent);background:rgba(0,0,0,.2);border-radius:1rem;padding:1rem;font-size:.875rem;line-height:1.6}
+  .intl-box b{color:var(--accent)}
+  .intl-box p{margin:0}
+  .pro-pill.unlocked{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+
+  .notice{
+    display:flex;align-items:center;gap:.5rem;border:1px solid var(--border);
+    background:rgba(0,0,0,.3);border-radius:1rem;padding:.75rem 1rem;
+    font-size:.875rem;margin:0 0 1rem;
+  }
+  .notice .ic{color:var(--accent)}
+
+  .layout{display:flex;flex-direction:column;gap:1.25rem}
+  @media(min-width:1024px){
+    .layout{display:grid;grid-template-columns:360px 1fr;align-items:start}
+    #setupPanel{grid-column:1;grid-row:1}
+    #gameArea{grid-column:2;grid-row:1/span 2}
+    #historyPanel{grid-column:1;grid-row:2}
+  }
+  .panel{
+    border:1px solid var(--border);border-radius:1.5rem;
+    background:color-mix(in srgb, var(--surface) 82%, transparent);
+    padding:1.25rem;box-shadow:0 18px 40px rgba(0,0,0,.35);backdrop-filter:blur(6px);
+  }
+  .panel h2,.panel h3{margin:0;font-size:1.25rem;font-weight:700;display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+  .panel h2 .ic,.panel h3 .ic{width:1.25rem;height:1.25rem;color:var(--accent)}
+  .sub{margin:.25rem 0 1rem;font-size:.875rem;color:var(--dim)}
+  .pro-badge{
+    display:inline-flex;align-items:center;gap:.25rem;border-radius:9999px;
+    background:var(--accent);color:var(--on-accent);padding:.125rem .5rem;
+    font-size:11px;font-weight:900;letter-spacing:.04em;
+  }
+  .pro-badge .ic{width:.75rem;height:.75rem;color:var(--on-accent)}
+  .lock-badge{
+    display:inline-flex;align-items:center;gap:.25rem;border-radius:9999px;
+    border:1px solid var(--border);color:var(--dim);padding:.125rem .5rem;
+    font-size:11px;font-weight:800;letter-spacing:.04em;
+  }
+  .lock-badge .ic{width:.75rem;height:.75rem}
+
+  .input{
+    width:100%;border-radius:.75rem;border:1px solid var(--border);
+    background:rgba(0,0,0,.25);padding:.625rem .75rem;font-size:1rem;color:var(--text);
+    font-variant-numeric:tabular-nums;outline:none;font-family:inherit;
+  }
+  .input::placeholder{color:color-mix(in srgb, var(--dim) 60%, transparent)}
+  .input:focus{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent)}
+  select.input option{background:var(--surface);color:var(--text)}
+  .label{display:block;margin-bottom:.375rem;font-size:.875rem;font-weight:500;color:var(--dim)}
+
+  .btn-gold,.btn-ghost{
+    display:inline-flex;align-items:center;justify-content:center;gap:.5rem;
+    border-radius:.75rem;padding:.625rem 1rem;font-size:.875rem;min-height:2.75rem;
+    transition:filter .15s,background .15s,transform .1s;text-decoration:none;
+  }
+  .btn-gold{background:var(--accent);color:var(--on-accent);font-weight:700}
+  .btn-gold:hover{filter:brightness(1.1)}
+  .btn-ghost{border:1px solid var(--border);background:rgba(255,255,255,.05);font-weight:600;color:var(--text)}
+  .btn-ghost:hover{background:rgba(255,255,255,.1)}
+  .btn-gold:active,.btn-ghost:active{transform:scale(.98)}
+  .btn-danger{border-color:var(--lose);color:var(--lose)}
+  .btn-row{display:flex;flex-wrap:wrap;gap:.625rem}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
+  .grid2>*,.stats4>*,.stats3>*,.blind-config>*,.add-form>*,.pro-grid>*,.layout>*,.cards>*,.timer-grid>*,.pay-grid>*{min-width:0}
+  @media(max-width:640px){
+    .intro{flex-wrap:wrap}
+    .intro-side{margin-left:auto}
+  }
+  @media(max-width:480px){
+    .intro h1{font-size:1.25rem}
+    .pro-pill{padding:.5rem .75rem;font-size:.8125rem;white-space:nowrap}
+  }
+  .stepper{display:flex;align-items:center;gap:.25rem}
+  .stepper button{
+    width:2.75rem;height:2.75rem;flex:none;display:grid;place-items:center;
+    border-radius:.75rem;border:1px solid var(--border);background:rgba(255,255,255,.05);
+  }
+  .stepper button:hover{background:rgba(255,255,255,.1)}
+  .stepper .count{flex:1;text-align:center;font-size:1.5rem;font-weight:700;font-variant-numeric:tabular-nums}
+  .quick-vals{display:flex;flex-wrap:wrap;gap:.375rem;margin-top:.625rem}
+  .quick-vals button{
+    min-height:2.25rem;border-radius:9999px;padding:.375rem .75rem;font-size:.875rem;
+    font-weight:600;font-variant-numeric:tabular-nums;border:1px solid var(--border);
+    background:rgba(255,255,255,.05);
+  }
+  .quick-vals button.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+  .name-rows{display:flex;flex-direction:column;gap:.625rem;margin-top:1rem}
+  .name-row{display:flex;align-items:center;gap:.75rem}
+  .name-row .chip-disc{width:2.5rem;height:2.5rem;font-size:.75rem}
+
+  .empty{
+    display:grid;place-items:center;min-height:16rem;text-align:center;padding:2rem;
+    border:1px dashed var(--border);border-radius:1.5rem;background:rgba(0,0,0,.2);
+  }
+  .empty .ic{width:2.5rem;height:2.5rem;color:var(--accent);margin:0 auto .75rem}
+  .empty .t{font-size:1.25rem;font-weight:700;margin:0}
+  .empty p{color:var(--dim);font-size:.875rem;margin:.5rem 0 0}
+
+  .cards{display:grid;grid-template-columns:1fr;gap:1rem}
+  @media(min-width:640px){.cards{grid-template-columns:1fr 1fr}}
+  .card{
+    border:1px solid var(--border);border-radius:1.5rem;padding:1rem;
+    background:color-mix(in srgb, var(--surface) 82%, transparent);
+    box-shadow:0 14px 32px rgba(0,0,0,.32);backdrop-filter:blur(6px);
+  }
+  .card.leader{border-color:var(--accent);box-shadow:0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent),0 14px 32px rgba(0,0,0,.32)}
+  .card-head{display:flex;align-items:center;gap:.75rem}
+  .card-head .chip-disc{width:2.75rem;height:2.75rem;font-size:.875rem}
+  .card-name{
+    min-width:0;flex:1;background:transparent;border:none;outline:none;color:var(--text);
+    font-size:1.125rem;font-weight:700;font-family:inherit;padding:.25rem 0;
+  }
+  .card-name:focus{color:var(--accent)}
+  .tag{border-radius:9999px;padding:.25rem .625rem;font-size:.75rem;font-weight:700;flex:none;display:inline-flex;align-items:center;gap:.25rem}
+  .tag-win{background:color-mix(in srgb, var(--accent) 20%, transparent);color:var(--win)}
+  .tag-lose{background:rgba(92,31,22,.7);color:var(--lose)}
+  .tag-flat{background:rgba(255,255,255,.1);color:var(--dim)}
+  .tag-leader{background:var(--accent);color:var(--on-accent)}
+  .icon-btn{
+    width:2.25rem;height:2.25rem;flex:none;display:grid;place-items:center;border-radius:9999px;
+    color:var(--dim);transition:background .15s,color .15s;
+  }
+  .icon-btn:hover{background:rgba(255,255,255,.1);color:var(--lose)}
+  .net-row{display:flex;align-items:baseline;justify-content:space-between;gap:.75rem;margin-top:.75rem}
+  .net-row .k{font-size:.875rem;color:var(--dim)}
+  .net{font-size:1.875rem;font-weight:900;font-variant-numeric:tabular-nums}
+  .net-chips{text-align:right;font-size:.75rem;color:var(--dim);font-variant-numeric:tabular-nums;margin:.125rem 0 0}
+  .win-c{color:var(--win)} .lose-c{color:var(--lose)} .dim-c{color:var(--dim)}
+  .card .grid2{margin-top:.75rem}
+  .final-input{border-color:color-mix(in srgb, var(--accent) 50%, transparent);font-weight:700}
+  .count-btn{
+    margin-top:.75rem;width:100%;display:flex;align-items:center;justify-content:center;gap:.5rem;
+    border-radius:.75rem;border:1px solid color-mix(in srgb, var(--accent) 60%, transparent);
+    background:color-mix(in srgb, var(--accent) 10%, transparent);color:var(--accent);
+    padding:.625rem 1rem;font-size:.875rem;font-weight:700;min-height:2.75rem;transition:background .15s,transform .1s;
+  }
+  .count-btn:hover{background:color-mix(in srgb, var(--accent) 20%, transparent)}
+  .count-btn:active{transform:scale(.98)}
+  .adjust-row{display:flex;align-items:flex-end;gap:.5rem;margin-top:.75rem}
+  .adjust-row .step-wrap{width:6rem;flex:none}
+  .adjust-btn{
+    flex:1;display:inline-flex;align-items:center;justify-content:center;gap:.25rem;
+    border-radius:.75rem;padding:.625rem .5rem;font-size:.875rem;font-weight:700;
+    font-variant-numeric:tabular-nums;min-height:2.75rem;transition:filter .15s,background .15s,transform .1s;
+  }
+  .adjust-minus{border:1px solid var(--border);background:rgba(255,255,255,.05)}
+  .adjust-minus:hover{background:rgba(255,255,255,.1)}
+  .adjust-plus{background:var(--accent);color:var(--on-accent)}
+  .adjust-plus:hover{filter:brightness(1.1)}
+  .adjust-btn:active{transform:scale(.97)}
+
+  .stack{display:flex;flex-direction:column;gap:1.25rem}
+  .stats4{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
+  @media(min-width:640px){.stats4{grid-template-columns:repeat(4,1fr)}}
+  .stat{background:rgba(0,0,0,.25);border-radius:1rem;padding:.75rem}
+  .stat.bad{background:rgba(92,31,22,.7)}
+  .stat .k{font-size:.75rem;color:var(--dim);margin:0}
+  .stat .v{margin:.25rem 0 0;font-size:1.5rem;font-weight:700;font-variant-numeric:tabular-nums}
+  .stat input.v{
+    width:100%;background:transparent;border:none;outline:none;color:var(--text);
+    font-family:"Noto Serif TC",serif;padding:0;
+  }
+  .stat input.v:focus{color:var(--accent)}
+  .balance{
+    display:flex;align-items:flex-start;gap:.5rem;border-radius:1rem;
+    padding:.75rem 1rem;font-size:.875rem;font-weight:600;margin:1rem 0 0;
+  }
+  .balance.ok{background:color-mix(in srgb, var(--accent) 15%, transparent);color:var(--win)}
+  .balance.bad{background:rgba(92,31,22,.6);color:var(--lose)}
+  .balance .ic{margin-top:.125rem}
+  .score-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.75rem;margin-bottom:1rem}
+  .saved-note{font-size:.75rem;color:var(--dim)}
+  .add-form{
+    display:grid;grid-template-columns:1fr;gap:.75rem;margin-top:1rem;
+    background:rgba(0,0,0,.25);border-radius:1rem;padding:1rem;
+  }
+  @media(min-width:640px){.add-form{grid-template-columns:1fr 130px 130px auto;align-items:end}}
+
+  .transfers{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.625rem}
+  .transfers li{
+    display:flex;align-items:center;gap:.75rem;background:rgba(0,0,0,.25);
+    border-radius:1rem;padding:.75rem 1rem;
+  }
+  .transfers .who{min-width:0;flex:1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .transfers .amt{flex:none;font-size:1.125rem;font-weight:700;font-variant-numeric:tabular-nums;color:var(--win)}
+  .transfers .ic{color:var(--accent)}
+  .pay-grid{display:grid;grid-template-columns:1fr;gap:.75rem;margin-top:1rem}
+  @media(min-width:640px){.pay-grid{grid-template-columns:1fr 1fr}}
+  .pay-box{background:rgba(0,0,0,.25);border-radius:1rem;padding:1rem}
+  .pay-box h4{margin:0 0 .5rem;font-size:.875rem}
+  .pay-box ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.375rem;font-size:.875rem;font-variant-numeric:tabular-nums}
+  .pay-box li{display:flex;justify-content:space-between;gap:.75rem}
+  .pay-box .who{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  .history-list{list-style:none;margin:1rem 0 0;padding:0;display:flex;flex-direction:column;gap:.75rem}
+  .history-item{border:1px solid var(--border);border-radius:1rem;background:rgba(0,0,0,.25)}
+  .history-head{
+    width:100%;display:flex;align-items:center;gap:.75rem;padding:.75rem 1rem;text-align:left;
+  }
+  .history-head .meta{min-width:0;flex:1}
+  .history-head .when{font-size:.875rem;font-weight:700;font-variant-numeric:tabular-nums;display:block}
+  .history-head .names{font-size:.875rem;color:var(--dim);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .history-head .tot{font-size:.75rem;color:var(--dim);font-variant-numeric:tabular-nums;display:block}
+  .history-head .chev{color:var(--dim);transition:transform .2s;width:1.25rem;height:1.25rem}
+  .history-head .chev.open{transform:rotate(180deg)}
+  .history-body{border-top:1px solid var(--border);padding:.75rem 1rem}
+  .history-body ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.375rem;font-size:.875rem;font-variant-numeric:tabular-nums}
+  .history-body li{display:flex;justify-content:space-between;gap:.75rem;align-items:center}
+  .history-body .who{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .del-btn{
+    margin-top:.75rem;display:inline-flex;align-items:center;gap:.5rem;border-radius:.75rem;
+    border:1px solid var(--border);background:rgba(255,255,255,.05);
+    padding:.5rem .75rem;font-size:.875rem;font-weight:600;min-height:2.5rem;
+  }
+  .del-btn.confirm{border-color:var(--lose);color:var(--lose)}
+  .dash-empty{
+    border:1px dashed var(--border);border-radius:1rem;background:rgba(0,0,0,.2);
+    padding:2rem 1rem;text-align:center;margin-top:1rem;
+  }
+  .dash-empty .t{font-weight:600;margin:0}
+  .dash-empty p{color:var(--dim);font-size:.875rem;margin:.25rem 0 0}
+
+  /* Pro section */
+  #pro{margin-top:2rem;scroll-margin-top:1rem}
+  .pro-head{display:flex;flex-wrap:wrap;align-items:center;gap:.625rem;margin-bottom:1rem}
+  .pro-head h2{margin:0;font-size:1.5rem;font-weight:900;display:flex;align-items:center;gap:.5rem}
+  .pro-head h2 .ic{width:1.5rem;height:1.5rem;color:var(--accent)}
+  .pro-state{border-radius:9999px;background:var(--accent);color:var(--on-accent);padding:.25rem .625rem;font-size:.75rem;font-weight:900}
+  .pro-state.locked{background:transparent;border:1px solid var(--border);color:var(--dim)}
+  .pro-head p{width:100%;font-size:.875rem;color:var(--dim);margin:0}
+  @media(min-width:640px){.pro-head p{width:auto;flex:1}}
+  .pro-grid{display:grid;grid-template-columns:1fr;gap:1.25rem}
+  @media(min-width:1024px){
+    .pro-grid{grid-template-columns:1fr 1fr}
+    .span2{grid-column:span 2}
+  }
+
+  .unlock-panel{
+    border:1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+    background:linear-gradient(160deg, color-mix(in srgb, var(--surface-2) 90%, transparent), color-mix(in srgb, var(--surface) 85%, transparent));
+  }
+  .price-row{display:flex;align-items:baseline;gap:.75rem;flex-wrap:wrap;margin:.5rem 0 1rem}
+  .price{font-size:2.5rem;font-weight:900;color:var(--accent);font-variant-numeric:tabular-nums;line-height:1}
+  .price-note{font-size:.875rem;color:var(--dim)}
+  .early{
+    display:inline-block;border-radius:9999px;background:color-mix(in srgb, var(--accent) 18%, transparent);
+    color:var(--win);padding:.25rem .625rem;font-size:.8125rem;font-weight:800;
+  }
+  .feature-list{list-style:none;margin:0 0 1.25rem;padding:0;display:grid;grid-template-columns:1fr;gap:.625rem}
+  @media(min-width:640px){.feature-list{grid-template-columns:1fr 1fr}}
+  .feature-list li{display:flex;gap:.625rem;align-items:flex-start;font-size:.9375rem}
+  .feature-list .ic{width:1.125rem;height:1.125rem;color:var(--accent);margin-top:.125rem}
+  .feature-list b{display:block}
+  .feature-list span{color:var(--dim);font-size:.8125rem}
+  .unlock-form{display:flex;gap:.625rem;flex-wrap:wrap}
+  .unlock-form .input{flex:1 1 12rem;min-width:0;text-transform:uppercase;letter-spacing:.08em;font-weight:700;text-align:center}
+  .unlock-msg{margin:.75rem 0 0;font-size:.875rem;font-weight:600;display:none}
+  .unlock-msg.err{display:block;color:var(--lose)}
+  .unlock-msg.ok{display:block;color:var(--win)}
+  .unlock-msg.info{display:block;color:var(--dim)}
+  .buy-note{margin:1rem 0 0;font-size:.875rem;color:var(--dim);line-height:1.6}
+  .fps-box{
+    display:flex;flex-wrap:wrap;align-items:center;gap:.75rem 1rem;margin-top:1rem;
+    border:1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+    background:rgba(0,0,0,.3);border-radius:1rem;padding:1rem;
+  }
+  .fps-info{min-width:0;flex:1 1 11rem}
+  .fps-label{margin:0;font-size:.8125rem;font-weight:800;letter-spacing:.04em;color:var(--accent)}
+  .fps-number{margin:.125rem 0 0;font-size:1.5rem;font-weight:900;font-variant-numeric:tabular-nums;letter-spacing:.02em;white-space:nowrap}
+  .fps-name{margin:.125rem 0 0;font-size:.875rem;color:var(--dim)}
+  .fps-copy{flex:none}
+
+  /* Blind timer */
+  .timer-top{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-bottom:1rem}
+  .timer-top .next{margin-left:auto;font-size:.875rem;color:var(--dim)}
+  .timer-grid{display:grid;grid-template-columns:1fr;gap:1rem;align-items:center}
+  @media(min-width:640px){.timer-grid{grid-template-columns:1fr auto}}
+  .blinds{font-size:3rem;font-weight:900;color:var(--accent);font-variant-numeric:tabular-nums;line-height:1.1;margin:0}
+  .clock{font-size:2.25rem;font-weight:700;font-variant-numeric:tabular-nums;margin:.25rem 0 0}
+  .clock.urgent{color:var(--lose)}
+  .timer-label{font-size:.875rem;color:var(--dim);margin:0}
+  .timer-center{text-align:center}
+  @media(min-width:640px){.timer-center{text-align:left}}
+  .progress{height:.625rem;border-radius:9999px;background:rgba(0,0,0,.35);overflow:hidden;margin-top:.75rem}
+  .progress>div{height:100%;border-radius:9999px;background:var(--accent);transition:width .3s}
+  .progress>div.urgent{background:var(--lose)}
+  .timer-btns{display:flex;flex-wrap:wrap;justify-content:center;gap:.625rem}
+  @media(min-width:640px){.timer-btns{flex-direction:column}}
+  .timer-btns .pair{display:flex;gap:.625rem}
+  .blind-config{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-top:1.25rem}
+  @media(min-width:1024px){.blind-config{grid-template-columns:repeat(4,1fr)}}
+  .fine{font-size:.75rem;color:var(--dim);margin:.75rem 0 0}
+
+  /* History stats */
+  .stats3{display:grid;grid-template-columns:repeat(3,1fr);gap:.75rem;margin-bottom:1rem}
+  .rank{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.75rem}
+  .rank .row1{display:flex;align-items:baseline;gap:.5rem}
+  .rank .pos{width:1.5rem;flex:none;text-align:center;font-weight:700;color:var(--dim);font-variant-numeric:tabular-nums}
+  .rank .who{min-width:0;flex:1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rank .who .ic{color:var(--accent);margin-left:.375rem}
+  .rank .net2{flex:none;font-size:1.125rem;font-weight:700;font-variant-numeric:tabular-nums}
+  .rank .row2{margin:.25rem 0 0 2rem;display:flex;align-items:center;gap:.5rem}
+  .rank .bar{flex:1;height:.5rem;border-radius:9999px;background:rgba(0,0,0,.35);overflow:hidden}
+  .rank .bar>div{height:100%;border-radius:9999px}
+  .rank .meta{flex:none;font-size:.75rem;color:var(--dim);font-variant-numeric:tabular-nums}
+
+  /* Roster + themes */
+  .roster{list-style:none;margin:0 0 1rem;padding:0;display:flex;flex-wrap:wrap;gap:.5rem}
+  .roster li{
+    display:inline-flex;align-items:center;gap:.25rem;border:1px solid var(--border);
+    background:rgba(0,0,0,.25);border-radius:9999px;padding:.25rem .375rem .25rem .875rem;
+    font-size:.875rem;font-weight:600;
+  }
+  .roster button{width:1.75rem;height:1.75rem;display:grid;place-items:center;border-radius:9999px;color:var(--dim)}
+  .roster button:hover{background:rgba(255,255,255,.1);color:var(--lose)}
+  .inline-form{display:flex;gap:.625rem}
+  .inline-form .input{flex:1;min-width:0}
+  .themes{display:flex;flex-wrap:wrap;gap:.75rem}
+  .theme-btn{
+    display:flex;align-items:center;gap:.625rem;border-radius:1rem;border:1px solid var(--border);
+    padding:.625rem .875rem;font-size:.875rem;font-weight:700;min-height:2.75rem;transition:background .15s,transform .1s;
+  }
+  .theme-btn:hover{background:rgba(255,255,255,.05)}
+  .theme-btn:active{transform:scale(.98)}
+  .theme-btn.on{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent)}
+  .theme-btn .chip-disc{width:2.25rem;height:2.25rem;font-size:10px}
+
+  /* Modal */
+  .overlay{
+    position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;
+    background:rgba(0,0,0,.7);backdrop-filter:blur(4px);
+  }
+  @media(min-width:640px){.overlay{align-items:center;padding:1rem}}
+  .dialog{
+    display:flex;flex-direction:column;width:100%;max-width:32rem;max-height:94dvh;
+    border:1px solid var(--border);border-radius:1.5rem 1.5rem 0 0;background:var(--surface);
+    box-shadow:0 24px 60px rgba(0,0,0,.55);outline:none;color:var(--text);
+  }
+  @media(min-width:640px){.dialog{border-radius:1.5rem;max-height:90dvh}}
+  .dialog-head{display:flex;align-items:flex-start;gap:.5rem;padding:1.25rem 1.25rem .75rem;flex:none}
+  .dialog-head .grow{min-width:0;flex:1}
+  .dialog-head h3{margin:0;font-size:1.25rem;font-weight:700;display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+  .dialog-head h3 .ic{width:1.25rem;height:1.25rem;color:var(--accent)}
+  .dialog-head p{margin:.25rem 0 0;font-size:.875rem;color:var(--dim)}
+  .nav-btns{display:flex;gap:.375rem;flex:none}
+  .nav-btns button{
+    width:2.5rem;height:2.5rem;display:grid;place-items:center;border-radius:9999px;
+    border:1px solid var(--border);background:rgba(255,255,255,.05);
+  }
+  .nav-btns button:hover{background:rgba(255,255,255,.1)}
+  .nav-btns .ic{width:1.25rem;height:1.25rem}
+  .dialog-body{overflow-y:auto;padding:0 1.25rem 1rem;min-height:0;flex:1}
+  .dialog-foot{
+    flex:none;border-top:1px solid var(--border);background:rgba(0,0,0,.25);
+    padding:1rem 1.25rem calc(1rem + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+  }
+  .counter-msg{
+    display:flex;align-items:center;gap:.5rem;border-radius:1rem;margin:0 0 .75rem;
+    background:color-mix(in srgb, var(--accent) 15%, transparent);color:var(--win);
+    padding:.75rem 1rem;font-size:.875rem;font-weight:600;
+  }
+  .denom-list{display:flex;flex-direction:column;gap:.625rem}
+  .denom{border:1px solid var(--border);background:rgba(0,0,0,.2);border-radius:1rem;padding:.75rem;transition:border-color .15s,background .15s}
+  .denom.has{border-color:color-mix(in srgb, var(--accent) 60%, transparent);background:rgba(0,0,0,.3)}
+  .denom-top{display:flex;align-items:center;gap:.75rem}
+  .denom-chip-wrap{position:relative;flex:none}
+  .denom-chip{width:3.5rem;height:3.5rem;font-size:.875rem;transition:transform .1s}
+  .denom-chip:active{transform:scale(.95)}
+  .denom-badge{
+    position:absolute;right:-.5rem;top:-.5rem;border-radius:9999px;background:var(--accent);
+    color:var(--on-accent);padding:.125rem .5rem;font-size:.75rem;font-weight:900;font-variant-numeric:tabular-nums;
+  }
+  .denom-mid{min-width:0;flex:1}
+  .denom-mid .label{font-size:.75rem;margin-bottom:.125rem}
+  .denom-val-row{display:flex;align-items:center;gap:.375rem}
+  .denom-val{
+    width:5rem;border-radius:.5rem;border:1px solid var(--border);background:rgba(0,0,0,.25);
+    padding:.375rem .5rem;font-size:1rem;font-weight:700;color:var(--text);
+    font-variant-numeric:tabular-nums;outline:none;font-family:inherit;
+  }
+  .denom-val:focus{border-color:var(--accent)}
+  .denom-sub{text-align:right;flex:none}
+  .denom-sub .k{font-size:.75rem;color:var(--dim);margin:0}
+  .denom-sub .v{font-size:1.25rem;font-weight:900;font-variant-numeric:tabular-nums;margin:0;color:var(--dim)}
+  .denom-sub .v.has{color:var(--accent)}
+  .denom-ctrl{display:flex;align-items:center;gap:.5rem;margin-top:.625rem}
+  .quick-btn{
+    display:inline-flex;align-items:center;justify-content:center;flex:none;
+    border-radius:.75rem;border:1px solid var(--border);background:rgba(255,255,255,.05);
+    padding:0 .75rem;font-size:.875rem;font-weight:700;font-variant-numeric:tabular-nums;
+    min-height:2.75rem;transition:background .15s,transform .1s;
+  }
+  .quick-btn:hover{background:rgba(255,255,255,.1)}
+  .quick-btn:active{transform:scale(.96)}
+  .qty{
+    flex:1;min-width:0;width:100%;border-radius:.75rem;border:1px solid var(--border);
+    background:rgba(0,0,0,.25);padding:0 .75rem;text-align:center;font-size:1rem;font-weight:700;
+    color:var(--text);font-variant-numeric:tabular-nums;outline:none;font-family:inherit;min-height:2.75rem;
+  }
+  .qty:focus{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent)}
+  .qty::placeholder{color:color-mix(in srgb, var(--dim) 60%, transparent)}
+  .add-denom{
+    margin-top:.75rem;display:inline-flex;align-items:center;gap:.5rem;border-radius:.75rem;
+    border:1px dashed var(--border);padding:.625rem 1rem;font-size:.875rem;font-weight:600;
+    color:var(--dim);min-height:2.75rem;
+  }
+  .add-denom:hover{background:rgba(255,255,255,.05);color:var(--accent)}
+  .counter-total{display:flex;align-items:baseline;justify-content:space-between;gap:.75rem;margin-bottom:.75rem}
+  .counter-total .k{font-size:.875rem;color:var(--dim)}
+  .counter-total .v{font-size:1.875rem;font-weight:900;color:var(--accent);font-variant-numeric:tabular-nums}
+  .counter-total .v small{font-size:1rem;font-weight:700;margin-left:.25rem}
+
+  .toast{
+    position:fixed;left:1rem;right:1rem;z-index:40;margin:0 auto;max-width:28rem;
+    bottom:calc(6rem + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    display:flex;align-items:center;gap:.5rem;border-radius:1rem;
+    border:1px solid color-mix(in srgb, var(--accent) 60%, transparent);
+    background:var(--surface);padding:.75rem 1rem;font-size:.875rem;font-weight:600;
+    box-shadow:0 16px 36px rgba(0,0,0,.5);
+  }
+  .toast .ic{color:var(--accent)}
+  @media(min-width:1024px){.toast{bottom:calc(1.5rem + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)))}}
+
+  .quickbar{
+    position:fixed;left:1rem;right:1rem;z-index:20;display:flex;gap:.625rem;
+    bottom:calc(1rem + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    border:1px solid var(--border);border-radius:9999px;padding:.5rem;
+    background:color-mix(in srgb, var(--surface) 90%, transparent);
+    box-shadow:0 16px 36px rgba(0,0,0,.5);backdrop-filter:blur(8px);
+  }
+  .quickbar button{flex:1;border-radius:9999px}
+  @media(min-width:1024px){.quickbar{display:none}}
+
+  footer{margin-top:2.5rem;text-align:center;color:var(--dim);font-size:.8125rem;line-height:1.7}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="intro">
+    <div>
+      <h1 class="serif" id="introTitle">開局、補碼、結算</h1>
+      <p id="introSub">入買入同剩餘籌碼，即刻計出邊個要俾邊個幾多，完場唔使拗數。</p>
+    </div>
+    <div class="intro-side">
+      <div class="chip-row" aria-hidden="true">
+        <span class="chip-disc" style="width:2.25rem;height:2.25rem;font-size:.75rem;background:#b03a2e">$</span>
+        <span class="chip-disc" style="width:2.25rem;height:2.25rem;font-size:.75rem;background:#1f5fa8">$</span>
+        <span class="chip-disc" style="width:2.25rem;height:2.25rem;font-size:.75rem;background:#d4af37">$</span>
+      </div>
+      <div class="lang-toggle" role="group" aria-label="Language / 語言">
+        <button type="button" id="langZh" aria-pressed="true">中文</button>
+        <button type="button" id="langEn" aria-pressed="false">EN</button>
+      </div>
+      <a href="#pro" class="pro-pill" id="proPill"></a>
+    </div>
+  </div>
+
+  <p class="notice hidden" id="notice" role="status"></p>
+
+  <div class="layout">
+    <section class="panel" id="setupPanel" aria-label="開局設定"></section>
+    <section id="gameArea" aria-label="玩家、即時計分表同結算"></section>
+    <section class="panel" id="historyPanel" aria-label="局數記錄"></section>
+  </div>
+
+  <section id="pro" aria-label="Pro 功能"></section>
+
+  <footer><p id="footerText"></p></footer>
+</main>
+
+<div id="modalRoot"></div>
+<div id="toastRoot"></div>
+<div id="quickbarRoot"></div>
+<input type="file" id="importFile" accept="application/json,.json" class="hidden" aria-hidden="true" tabindex="-1" />
+<script>
+"use strict";
+/* ================= Icons (inline SVG, lucide-style strokes) ================= */
+var ICONS = {
+  crown:'<path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/>',
+  timer:'<line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/>',
+  calculator:'<rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/>',
+  users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  history:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+  trophy:'<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+  palette:'<circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>',
+  play:'<polygon points="6 3 20 12 6 21 6 3" fill="currentColor" stroke="none"/>',
+  pause:'<rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/>',
+  plus:'<path d="M5 12h14"/><path d="M12 5v14"/>',
+  minus:'<path d="M5 12h14"/>',
+  x:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  check:'<path d="M20 6 9 17l-5-5"/>',
+  copy:'<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
+  upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/>',
+  save:'<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/>',
+  trash:'<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  chevDown:'<path d="m6 9 6 6 6-6"/>',
+  chevLeft:'<path d="m15 18-6-6 6-6"/>',
+  chevRight:'<path d="m9 18 6-6-6-6"/>',
+  arrowRight:'<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+  sparkles:'<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3Z"/>',
+  coins:'<circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/>',
+  scale:'<path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>',
+  rotate:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+  skipBack:'<polygon points="19 20 9 12 19 4 19 20" fill="currentColor" stroke="none"/><line x1="5" x2="5" y1="19" y2="5"/>',
+  skipFwd:'<polygon points="5 4 15 12 5 20 5 4" fill="currentColor" stroke="none"/><line x1="19" x2="19" y1="5" y2="19"/>',
+  userPlus:'<path d="M2 21a8 8 0 0 1 13.292-6"/><circle cx="10" cy="8" r="5"/><path d="M16 19h6"/><path d="M19 16v6"/>',
+  alert:'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  imageDown:'<path d="M10.3 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5.3"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/><circle cx="9" cy="9" r="2"/><path d="M16 22v-6"/><path d="m19 19-3 3-3-3"/>',
+  lock:'<rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  key:'<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>'
+};
+function icon(name, cls){
+  return '<svg class="ic'+(cls?' '+cls:'')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICONS[name]+'</svg>';
+}
+function proBadge(){ return '<span class="pro-badge">'+icon('crown')+'PRO</span>'; }
+function lockBadge(){ return '<span class="lock-badge">'+icon('lock')+'PRO</span>'; }
+/* ================= Language (中文 / English) ================= */
+var LANG = 'zh';
+function t(zh, en){
+  var str = LANG === 'en' ? en : zh;
+  for(var i = 2; i < arguments.length; i++){
+    str = str.split('{' + (i - 2) + '}').join(String(arguments[i]));
+  }
+  return str;
+}
+function esc(s){
+  return String(s).replace(/[&<>"']/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+
+/* ================= Constants ================= */
+var CHIP_COLORS = ['#b03a2e','#1f5fa8','#1e8449','#7d3c98','#b9770e','#117a8b','#a9326e','#4d5656','#935116','#2e5e4e','#6c3483'];
+var DEMO = {
+  chipValue: 2,
+  players: [
+    {name:'Alex',  buyInChips:400, finalChips:520, adjustStep:1000},
+    {name:'Ben',   buyInChips:300, finalChips:150, adjustStep:500},
+    {name:'Chris', buyInChips:350, finalChips:410, adjustStep:1000},
+    {name:'Derek', buyInChips:250, finalChips:120, adjustStep:1000},
+    {name:'Emma',  buyInChips:300, finalChips:400, adjustStep:1000}
+  ]
+};
+var THEMES = {
+  emerald:  {label:'翡翠綠', labelEn:'Emerald', vars:{'--bg':'#07271d','--surface':'#0b3d2e','--surface-2':'#0e4a38','--text':'#f5efe0','--dim':'#b8ab8a','--border':'rgba(212,175,55,.28)','--accent':'#d4af37','--on-accent':'#231a02','--win':'#e8c65a','--lose':'#f08a7d'}},
+  burgundy: {label:'酒紅', labelEn:'Burgundy',   vars:{'--bg':'#2b0a12','--surface':'#451423','--surface-2':'#571c2e','--text':'#f7ecec','--dim':'#cfa9a4','--border':'rgba(227,179,65,.3)','--accent':'#e3b341','--on-accent':'#2a1a02','--win':'#eec25e','--lose':'#f49b8d'}},
+  midnight: {label:'深海藍', labelEn:'Midnight blue', vars:{'--bg':'#081426','--surface':'#0e2140','--surface-2':'#14305c','--text':'#eef2f8','--dim':'#a9b8cc','--border':'rgba(212,175,55,.26)','--accent':'#d4af37','--on-accent':'#231a02','--win':'#e8c65a','--lose':'#f08a7d'}},
+  charcoal: {label:'炭黑金', labelEn:'Charcoal gold', vars:{'--bg':'#101010','--surface':'#1c1c1c','--surface-2':'#282828','--text':'#f5efe0','--dim':'#b3ab97','--border':'rgba(212,175,55,.32)','--accent':'#d4af37','--on-accent':'#231a02','--win':'#e8c65a','--lose':'#f08a7d'}},
+  royal:    {label:'紫金', labelEn:'Royal purple',   vars:{'--bg':'#1d0f2e','--surface':'#2c1847','--surface-2':'#3a205c','--text':'#f3edfa','--dim':'#bfb0d6','--border':'rgba(227,179,65,.3)','--accent':'#e3b341','--on-accent':'#2a1a02','--win':'#eec25e','--lose':'#f49b8d'}}
+};
+/* Pro unlock codes are verified on the seller's server: each code activates
+   one device only — the first deviceId it is entered on. Codes and their
+   hashes are not in this page. Already-unlocked devices keep working offline. */
+var VERIFY_URL = 'https://poker-verify.cheong19940620.workers.dev/activate';
+
+/* ================= State ================= */
+var LS_KEY = 'poker-chip-scorer-v1';
+function defaultState(){
+  return {
+    lang: 'zh',
+    unlocked: false,
+    deviceId: '',
+    game: null,
+    history: [],
+    setup: {count:4, names:['','','',''], chipValue:'1'},
+    pro: {
+      theme:'emerald',
+      roster:[],
+      denominations:[5,25,100,500,1000],
+      blind:{smallBlind:5, bigBlind:10, levelMinutes:20, multiplier:2}
+    }
+  };
+}
+var state = defaultState();
+function validDeviceId(id){
+  return typeof id === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(id);
+}
+function newDeviceId(){
+  try{
+    if(window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  }catch(e){}
+  var bytes = new Array(16);
+  try{
+    var buf = new Uint8Array(16);
+    crypto.getRandomValues(buf);
+    for(var i = 0; i < 16; i++) bytes[i] = buf[i];
+  }catch(e){
+    for(var j = 0; j < 16; j++) bytes[j] = Math.floor(Math.random() * 256);
+  }
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  var hex = bytes.map(function(b){ return ('0' + b.toString(16)).slice(-2); }).join('');
+  return hex.slice(0,8) + '-' + hex.slice(8,12) + '-' + hex.slice(12,16) + '-' +
+         hex.slice(16,20) + '-' + hex.slice(20);
+}
+/* Stable per-device identity for one-code-one-device activation. Kept in
+   localStorage with the rest of the state and carried in backups, so
+   importing a backup on a new browser continues as the same device. */
+function ensureDeviceId(){
+  if(!validDeviceId(state.deviceId)){
+    state.deviceId = newDeviceId();
+    persistNow();
+  }
+  return state.deviceId;
+}
+function loadState(){
+  try{
+    var raw = localStorage.getItem(LS_KEY);
+    if(!raw){
+      /* First visit: Chinese browsers get 中文, everyone else gets English. */
+      state.lang = /^zh/i.test(navigator.language || '') ? 'zh' : 'en';
+      LANG = state.lang;
+      return;
+    }
+    var parsed = JSON.parse(raw);
+    if(!parsed || typeof parsed !== 'object') return;
+    var d = defaultState();
+    /* Existing users (saved data without a language) stay in 中文. */
+    state.lang = parsed.lang === 'en' ? 'en' : 'zh';
+    LANG = state.lang;
+    state.unlocked = parsed.unlocked === true;
+    state.deviceId = validDeviceId(parsed.deviceId) ? parsed.deviceId : '';
+    state.game = validGame(parsed.game) ? parsed.game : null;
+    state.history = Array.isArray(parsed.history) ? parsed.history.filter(function(h){ return h && validGame(h); }) : [];
+    if(parsed.setup && typeof parsed.setup === 'object'){
+      state.setup.count = Math.min(11, Math.max(2, parseInt(parsed.setup.count,10) || 4));
+      state.setup.names = Array.isArray(parsed.setup.names) ? parsed.setup.names.map(String) : d.setup.names;
+      state.setup.chipValue = String(parsed.setup.chipValue != null ? parsed.setup.chipValue : '1');
+    }
+    if(parsed.pro && typeof parsed.pro === 'object'){
+      if(THEMES[parsed.pro.theme]) state.pro.theme = parsed.pro.theme;
+      if(Array.isArray(parsed.pro.roster)) state.pro.roster = parsed.pro.roster.map(String).slice(0,30);
+      if(Array.isArray(parsed.pro.denominations) && parsed.pro.denominations.length){
+        state.pro.denominations = parsed.pro.denominations.map(Number).filter(function(n){return n>0;}).slice(0,8);
+        if(!state.pro.denominations.length) state.pro.denominations = d.pro.denominations;
+      }
+      if(parsed.pro.blind && typeof parsed.pro.blind === 'object'){
+        var b = parsed.pro.blind;
+        state.pro.blind = {
+          smallBlind: Number(b.smallBlind) > 0 ? Number(b.smallBlind) : 5,
+          bigBlind: Number(b.bigBlind) > 0 ? Number(b.bigBlind) : 10,
+          levelMinutes: Number(b.levelMinutes) > 0 ? Number(b.levelMinutes) : 20,
+          multiplier: Number(b.multiplier) > 0 ? Number(b.multiplier) : 2
+        };
+      }
+    }
+  }catch(e){ /* storage unavailable: run in-memory */ }
+}
+function validGame(g){
+  return g && typeof g === 'object' && Array.isArray(g.players) && g.players.length >= 2 &&
+    g.players.every(function(p){ return p && typeof p.name === 'string'; });
+}
+var saveTimer = null;
+function persistNow(){
+  clearTimeout(saveTimer);
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){}
+}
+function persist(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(persistNow, 300);
+}
+
+/* UI-only state */
+var ui = {
+  notice:'', copied:false,
+  confirmClear:false, confirmRestart:false, confirmClearHistory:false,
+  confirmDeleteId:null, openHistoryId:null, showAddPlayer:false,
+  counterIndex:null, counterMessage:'',
+  unlockError:'', unlockBusy:false
+};
+
+/* ================= Formatting & maths ================= */
+function fmtChips(v){ return new Intl.NumberFormat('en-US',{maximumFractionDigits:2}).format(v); }
+function fmtMoney(v){ return new Intl.NumberFormat(LANG === 'en' ? 'en-US' : 'zh-HK',{style:'currency',currency:'HKD',maximumFractionDigits:2}).format(v); }
+function signed(v, fmt){ return (v > 0 ? '+' : '') + fmt(v); }
+function parseNum(raw){ var n = Number(raw); return isFinite(n) && n > 0 ? n : 0; }
+function computeRows(game){
+  return game.players.map(function(p){
+    var netChips = p.finalChips - p.buyInChips;
+    return {name:p.name, buyInChips:p.buyInChips, finalChips:p.finalChips, adjustStep:p.adjustStep,
+            netChips:netChips, netMoney:netChips * game.chipValue};
+  });
+}
+function settle(rows){
+  var payers = rows.filter(function(r){return r.netMoney < -0.0001;})
+    .map(function(r){return {name:r.name, amount:Math.abs(r.netMoney)};})
+    .sort(function(a,b){return b.amount - a.amount;});
+  var receivers = rows.filter(function(r){return r.netMoney > 0.0001;})
+    .map(function(r){return {name:r.name, amount:r.netMoney};})
+    .sort(function(a,b){return b.amount - a.amount;});
+  var transfers = [], i = 0, j = 0;
+  while(i < payers.length && j < receivers.length){
+    var payer = payers[i], receiver = receivers[j];
+    var amount = Math.min(payer.amount, receiver.amount);
+    transfers.push({from:payer.name, to:receiver.name, amount:Number(amount.toFixed(2))});
+    payer.amount = Number((payer.amount - amount).toFixed(2));
+    receiver.amount = Number((receiver.amount - amount).toFixed(2));
+    if(payer.amount <= 0.0001) i++;
+    if(receiver.amount <= 0.0001) j++;
+  }
+  return transfers;
+}
+function download(filename, content, type){
+  var blob = new Blob([content], {type:type});
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+}
+function flash(msg){
+  ui.notice = msg;
+  var el = document.getElementById('notice');
+  el.innerHTML = icon('check') + '<span>' + esc(msg) + '</span>';
+  el.classList.remove('hidden');
+}
+var toastTimer = null;
+function showToast(msg){
+  var root = document.getElementById('toastRoot');
+  root.innerHTML = '<p class="toast" role="status">' + icon('check') + '<span>' + esc(msg) + '</span></p>';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ root.innerHTML = ''; }, 4000);
+}
+function applyTheme(){
+  var vars = THEMES[state.unlocked ? state.pro.theme : 'emerald'].vars;
+  for(var k in vars) document.documentElement.style.setProperty(k, vars[k]);
+}
+
+/* ================= Render: static chrome + header pill ================= */
+function renderChrome(){
+  document.documentElement.lang = LANG === 'en' ? 'en' : 'zh-Hant-HK';
+  document.title = t('Poker 籌碼計分器', 'Poker Chip Scorer');
+  document.getElementById('introTitle').textContent =
+    t('開局、補碼、結算', 'Buy in, rebuy, settle up');
+  document.getElementById('introSub').textContent =
+    t('入買入同剩餘籌碼，即刻計出邊個要俾邊個幾多，完場唔使拗數。',
+      'Enter buy-ins and remaining chips — see exactly who pays whom, no arguments at cash-out.');
+  document.getElementById('footerText').innerHTML =
+    t('Poker 籌碼計分器 · 只供娛樂記錄，唔涉及下注、派彩或者真錢交易。<br />牌局同記錄儲喺呢部裝置嘅瀏覽器入面，建議定期用「匯出備份」留底。',
+      'Poker Chip Scorer · For home-game scorekeeping only — no betting, payouts or real-money transactions.<br />Games and records are stored in this device\'s browser; export a backup now and then to keep them safe.');
+  document.getElementById('setupPanel').setAttribute('aria-label', t('開局設定', 'Game setup'));
+  document.getElementById('gameArea').setAttribute('aria-label', t('玩家、即時計分表同結算', 'Players, live scoreboard and settlement'));
+  document.getElementById('historyPanel').setAttribute('aria-label', t('局數記錄', 'Game history'));
+  document.getElementById('pro').setAttribute('aria-label', t('Pro 功能', 'Pro features'));
+  var zhBtn = document.getElementById('langZh');
+  var enBtn = document.getElementById('langEn');
+  zhBtn.classList.toggle('on', LANG === 'zh');
+  enBtn.classList.toggle('on', LANG === 'en');
+  zhBtn.setAttribute('aria-pressed', LANG === 'zh');
+  enBtn.setAttribute('aria-pressed', LANG === 'en');
+}
+function setLang(lang){
+  if(lang !== 'zh' && lang !== 'en') return;
+  LANG = lang;
+  state.lang = lang;
+  ui.unlockError = '';
+  ui.counterMessage = '';
+  ui.notice = '';
+  document.getElementById('notice').classList.add('hidden');
+  document.getElementById('toastRoot').innerHTML = '';
+  persist();
+  renderAll();
+  if(ui.counterIndex !== null) renderCounter();
+}
+function renderPill(){
+  var pill = document.getElementById('proPill');
+  if(state.unlocked){
+    pill.className = 'pro-pill unlocked';
+    pill.innerHTML = icon('crown') + t('Pro 已解鎖', 'Pro unlocked');
+  }else{
+    pill.className = 'pro-pill';
+    pill.innerHTML = icon('crown') + t('解鎖 Pro · HK$28', 'Unlock Pro · HK$28');
+  }
+}
+
+/* ================= Render: setup ================= */
+function renderSetup(){
+  var s = state.setup;
+  var namesHtml = '';
+  for(var i = 0; i < s.count; i++){
+    namesHtml += '<div class="name-row">' +
+      '<span class="chip-disc" style="background:' + CHIP_COLORS[i % CHIP_COLORS.length] + '" aria-hidden="true">P' + (i+1) + '</span>' +
+      '<input class="input" data-setup-name="' + i + '" maxlength="20" placeholder="' + t('玩家 {0} 名稱', 'Player {0} name', i+1) + '" ' +
+        'aria-label="' + t('玩家 {0} 名稱（開局設定）', 'Player {0} name (game setup)', i+1) + '" value="' + esc(s.names[i] || '') + '" />' +
+    '</div>';
+  }
+  var quick = [0.5,1,2,5,10].map(function(v){
+    var on = parseNum(s.chipValue) === v;
+    return '<button type="button" data-quick-val="' + v + '" class="' + (on ? 'on' : '') + '" aria-label="' + t('每粒籌碼 {0} 港幣', 'HK${0} per chip', v) + '">$' + v + '</button>';
+  }).join('');
+  var startLabel = state.game
+    ? (ui.confirmRestart ? t('確認重新建立（會覆蓋今局）', 'Confirm restart (replaces this game)') : t('重新建立計分表', 'Restart scoreboard'))
+    : t('建立計分表', 'Create scoreboard');
+  document.getElementById('setupPanel').innerHTML =
+    '<h2 class="serif">' + icon('users') + t('開局設定', 'Game setup') + '</h2>' +
+    '<p class="sub">' + t('先建立玩家名單，再開始記錄買入同補碼。', 'Set up the player list first, then track buy-ins and rebuys.') + '</p>' +
+    '<div class="grid2">' +
+      '<div><span class="label" id="playerCountLabel">' + t('玩家人數', 'Number of players') + '</span>' +
+        '<div class="stepper" role="group" aria-labelledby="playerCountLabel">' +
+          '<button type="button" id="countMinus" aria-label="' + t('減少玩家人數', 'Fewer players') + '" ' + (s.count <= 2 ? 'disabled' : '') + '>' + icon('minus') + '</button>' +
+          '<span class="count serif">' + s.count + '</span>' +
+          '<button type="button" id="countPlus" aria-label="' + t('增加玩家人數', 'More players') + '" ' + (s.count >= 11 ? 'disabled' : '') + '>' + icon('plus') + '</button>' +
+        '</div></div>' +
+      '<div><label class="label" for="setupChipValue">' + t('每粒籌碼值幾多港幣', 'Value per chip (HK$)') + '</label>' +
+        '<input class="input" id="setupChipValue" type="number" inputmode="decimal" min="0" step="0.01" value="' + esc(s.chipValue) + '" /></div>' +
+    '</div>' +
+    '<div class="quick-vals" aria-label="' + t('常用籌碼價值', 'Common chip values') + '">' + quick + '</div>' +
+    '<div class="name-rows">' + namesHtml + '</div>' +
+    '<div class="btn-row" style="margin-top:1.25rem">' +
+      '<button type="button" class="btn-gold" id="startGameBtn">' + icon('play') + startLabel + '</button>' +
+      '<button type="button" class="btn-ghost" id="demoBtn">' + icon('sparkles') + t('載入示範資料', 'Load demo game') + '</button>' +
+      (state.game
+        ? '<button type="button" class="btn-ghost' + (ui.confirmClear ? ' btn-danger' : '') + '" id="clearGameBtn">' + icon('rotate') +
+          (ui.confirmClear ? t('確認清空目前牌局', 'Confirm clear this game') : t('清空目前牌局', 'Clear current game')) + '</button>'
+        : '') +
+    '</div>';
+
+  document.getElementById('countMinus').onclick = function(){
+    state.setup.count = Math.max(2, state.setup.count - 1); persist(); renderSetup();
+  };
+  document.getElementById('countPlus').onclick = function(){
+    state.setup.count = Math.min(11, state.setup.count + 1); persist(); renderSetup();
+  };
+  var chipInput = document.getElementById('setupChipValue');
+  chipInput.oninput = function(){
+    state.setup.chipValue = chipInput.value; persist();
+    var btns = document.querySelectorAll('[data-quick-val]');
+    btns.forEach(function(b){ b.classList.toggle('on', parseNum(chipInput.value) === Number(b.dataset.quickVal)); });
+  };
+  document.querySelectorAll('[data-quick-val]').forEach(function(b){
+    b.onclick = function(){ state.setup.chipValue = b.dataset.quickVal; persist(); renderSetup(); };
+  });
+  document.querySelectorAll('[data-setup-name]').forEach(function(inp){
+    inp.oninput = function(){ state.setup.names[Number(inp.dataset.setupName)] = inp.value; persist(); };
+  });
+  document.getElementById('startGameBtn').onclick = startGame;
+  document.getElementById('demoBtn').onclick = loadDemo;
+  var clearBtn = document.getElementById('clearGameBtn');
+  if(clearBtn) clearBtn.onclick = clearCurrent;
+}
+
+/* ================= Render: game area ================= */
+function renderGame(){
+  var area = document.getElementById('gameArea');
+  var game = state.game;
+  if(!game){
+    area.innerHTML =
+      '<div class="empty"><div>' + icon('coins') +
+      '<p class="t serif">' + t('未開始', 'Not started yet') + '</p>' +
+      '<p>' + t('喺開局設定入玩家名，按「建立計分表」就開得局。<br />想先睇吓點玩，可以載入示範資料。',
+        'Enter player names in Game setup and tap “Create scoreboard” to start.<br />Want a look first? Load the demo game.') + '</p>' +
+      '</div></div>';
+    renderQuickbar();
+    return;
+  }
+  var rows = computeRows(game);
+  var leaderNet = Math.max.apply(null, [0].concat(rows.map(function(r){return r.netMoney;})));
+
+  var cards = rows.map(function(row, index){
+    var statusKey = row.netChips > 0 ? 'win' : row.netChips < 0 ? 'lose' : 'flat';
+    var status = statusKey === 'win' ? t('贏', 'Winning') : statusKey === 'lose' ? t('輸', 'Losing') : t('平手', 'Even');
+    var statusCls = statusKey === 'win' ? 'tag-win' : statusKey === 'lose' ? 'tag-lose' : 'tag-flat';
+    var isLeader = leaderNet > 0 && row.netMoney === leaderNet;
+    var netCls = row.netMoney > 0 ? 'win-c' : row.netMoney < 0 ? 'lose-c' : 'dim-c';
+    return '<article class="card' + (isLeader ? ' leader' : '') + '" data-card="' + index + '">' +
+      '<div class="card-head">' +
+        '<span class="chip-disc" style="background:' + CHIP_COLORS[index % CHIP_COLORS.length] + '" aria-hidden="true">' + (index+1) + '</span>' +
+        '<input class="card-name" data-player-name="' + index + '" maxlength="20" value="' + esc(row.name) + '" aria-label="' + t('玩家 {0} 名稱', 'Player {0} name', index+1) + '" />' +
+        (isLeader ? '<span class="tag tag-leader">' + icon('crown') + t('領先', 'Leader') + '</span>' : '') +
+        '<span class="tag ' + statusCls + '" data-status="' + index + '">' + status + '</span>' +
+        (game.players.length > 2
+          ? '<button type="button" class="icon-btn" data-remove-player="' + index + '" aria-label="' + t('移除 {0}', 'Remove {0}', esc(row.name)) + '">' + icon('x') + '</button>'
+          : '') +
+      '</div>' +
+      '<div class="net-row"><span class="k">' + t('輸贏', 'Net') + '</span>' +
+        '<span class="net serif ' + netCls + '" data-net="' + index + '">' + signed(row.netMoney, fmtMoney) + '</span></div>' +
+      '<p class="net-chips" data-net-chips="' + index + '">' + signed(row.netChips, fmtChips) + t(' 粒籌碼', ' chips') + '</p>' +
+      '<div class="grid2">' +
+        '<div><label class="label" for="buyin-' + index + '">' + t('買入籌碼', 'Buy-in chips') + '</label>' +
+          '<input class="input" id="buyin-' + index + '" data-buyin="' + index + '" type="number" inputmode="numeric" min="0" placeholder="0" ' +
+            'aria-label="' + t('{0} 買入籌碼', '{0} buy-in chips', esc(row.name)) + '" value="' + (row.buyInChips === 0 ? '' : row.buyInChips) + '" /></div>' +
+        '<div><label class="label" for="final-' + index + '">' + t('剩餘籌碼', 'Remaining chips') + '</label>' +
+          '<input class="input final-input" id="final-' + index + '" data-final="' + index + '" type="number" inputmode="numeric" min="0" placeholder="0" ' +
+            'aria-label="' + t('{0} 剩餘籌碼', '{0} remaining chips', esc(row.name)) + '" value="' + (row.finalChips === 0 ? '' : row.finalChips) + '" /></div>' +
+      '</div>' +
+      '<button type="button" class="count-btn" data-count="' + index + '" aria-label="' + t('用數籌碼器數 {0} 嘅剩餘籌碼', 'Count {0}\'s remaining chips', esc(row.name)) + '">' +
+        icon('calculator') + t('數籌碼', 'Count chips') + (state.unlocked ? proBadge() : lockBadge()) + '</button>' +
+      '<div class="adjust-row">' +
+        '<div class="step-wrap"><label class="label" for="step-' + index + '">' + t('每次補碼', 'Rebuy step') + '</label>' +
+          '<input class="input" id="step-' + index + '" data-step="' + index + '" type="number" inputmode="numeric" min="1" ' +
+            'aria-label="' + t('{0} 每次補碼數字', '{0} rebuy step', esc(row.name)) + '" value="' + row.adjustStep + '" /></div>' +
+        '<button type="button" class="adjust-btn adjust-minus" data-adjust="' + index + '" data-sign="-1" aria-label="' + t('{0} 買入減 {1}', '{0} buy-in minus {1}', esc(row.name), fmtChips(row.adjustStep)) + '">' +
+          icon('minus') + '<span data-step-label="' + index + '">' + fmtChips(row.adjustStep) + '</span></button>' +
+        '<button type="button" class="adjust-btn adjust-plus" data-adjust="' + index + '" data-sign="1" aria-label="' + t('{0} 補碼加 {1}', '{0} rebuy plus {1}', esc(row.name), fmtChips(row.adjustStep)) + '">' +
+          icon('plus') + '<span data-step-label="' + index + '">' + fmtChips(row.adjustStep) + '</span></button>' +
+      '</div>' +
+    '</article>';
+  }).join('');
+
+  area.innerHTML =
+    '<div class="stack">' +
+      '<div class="cards">' + cards + '</div>' +
+      '<div class="panel" id="scorePanel"></div>' +
+      '<div class="panel" id="settlePanel"></div>' +
+    '</div>';
+  renderScore();
+  renderSettle();
+  bindCardEvents();
+  renderQuickbar();
+}
+
+function totals(){
+  var rows = computeRows(state.game);
+  var totalBuyIn = rows.reduce(function(s,r){return s + r.buyInChips;}, 0);
+  var totalFinal = rows.reduce(function(s,r){return s + r.finalChips;}, 0);
+  return {rows:rows, totalBuyIn:totalBuyIn, totalFinal:totalFinal, diff:totalFinal - totalBuyIn};
+}
+
+function renderScore(){
+  var panel = document.getElementById('scorePanel');
+  if(!panel || !state.game) return;
+  var tot = totals();
+  var balanced = Math.abs(tot.diff) <= 0.0001;
+  var balanceHtml = balanced
+    ? '<p class="balance ok" role="status">' + icon('check') + '<span>' +
+      (tot.totalBuyIn > 0 ? t('結算正確：全場籌碼數一致。', 'Balanced: total chips in play match.') : t('入買入籌碼之後，呢度會幫你對數。', 'Enter buy-in chips and this will check the totals for you.')) + '</span></p>'
+    : '<p class="balance bad" role="status">' + icon('alert') + '<span>' +
+      (tot.diff > 0
+        ? t('未對齊：剩餘籌碼多過買入 {0} 粒，請檢查邊個入錯數。', 'Out of balance: remaining chips exceed buy-ins by {0}. Check for a typo.', fmtChips(Math.abs(tot.diff)))
+        : t('未對齊：剩餘籌碼少過買入 {0} 粒，請檢查邊個入錯數。', 'Out of balance: remaining chips are {0} short of buy-ins. Check for a typo.', fmtChips(Math.abs(tot.diff)))) +
+      '</span></p>';
+
+  var addForm = '';
+  if(ui.showAddPlayer){
+    addForm = '<form class="add-form" id="addPlayerForm">' +
+      '<div><label class="label" for="newPlayerName">' + t('後加玩家名稱', 'Late-joiner name') + '</label>' +
+        '<input class="input" id="newPlayerName" maxlength="20" placeholder="' + t('玩家 {0}', 'Player {0}', state.game.players.length + 1) + '" /></div>' +
+      '<div><label class="label" for="newPlayerBuyIn">' + t('初始買入籌碼', 'Initial buy-in chips') + '</label>' +
+        '<input class="input" id="newPlayerBuyIn" type="number" inputmode="numeric" min="0" placeholder="0" /></div>' +
+      '<div><label class="label" for="newPlayerStep">' + t('每次補碼', 'Rebuy step') + '</label>' +
+        '<input class="input" id="newPlayerStep" type="number" inputmode="numeric" min="1" value="1000" /></div>' +
+      '<button type="submit" class="btn-gold">' + t('加入', 'Add') + '</button></form>';
+  }
+
+  panel.innerHTML =
+    '<div class="score-head"><h2 class="serif">' + icon('scale') + t('即時計分表', 'Live scoreboard') + '</h2>' +
+      '<span class="saved-note" role="status">' + t('已自動儲存喺呢部裝置', 'Auto-saved on this device') + '</span></div>' +
+    '<div class="stats4">' +
+      '<div class="stat"><p class="k">' + t('總買入籌碼', 'Total buy-in chips') + '</p><p class="v serif">' + fmtChips(tot.totalBuyIn) + '</p></div>' +
+      '<div class="stat"><p class="k">' + t('總剩餘籌碼', 'Total remaining chips') + '</p><p class="v serif">' + fmtChips(tot.totalFinal) + '</p></div>' +
+      '<div class="stat"><label class="k" for="chipValueInline">' + t('每粒籌碼（港幣）', 'Per chip (HK$)') + '</label>' +
+        '<input class="v" id="chipValueInline" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" ' +
+          'aria-label="' + t('每粒籌碼值幾多港幣（即時計分表）', 'Value per chip in HK$ (live scoreboard)') + '" value="' + (state.game.chipValue === 0 ? '' : state.game.chipValue) + '" /></div>' +
+      '<div class="stat' + (balanced ? '' : ' bad') + '"><p class="k">' + t('結算差額（粒）', 'Difference (chips)') + '</p>' +
+        '<p class="v serif' + (balanced ? '' : ' lose-c') + '">' + signed(tot.diff, fmtChips) + '</p></div>' +
+    '</div>' +
+    balanceHtml +
+    '<div class="btn-row" style="margin-top:1rem">' +
+      '<button type="button" class="btn-gold" id="saveGameBtn">' + icon('save') + t('儲存這一局', 'Save this game') + '</button>' +
+      '<button type="button" class="btn-ghost" id="copyBtn">' + icon(ui.copied ? 'check' : 'copy') + (ui.copied ? t('已複製', 'Copied') : t('複製結算', 'Copy settlement')) + '</button>' +
+      '<button type="button" class="btn-ghost" id="settleImgBtn">' + icon('imageDown') + t('結算圖', 'Settlement image') + (state.unlocked ? proBadge() : lockBadge()) + '</button>' +
+      '<button type="button" class="btn-ghost" id="csvBtn">' + icon('download') + t('匯出 CSV', 'Export CSV') + '</button>' +
+      '<button type="button" class="btn-ghost" id="addPlayerBtn" ' + (state.game.players.length >= 11 ? 'disabled' : '') + '>' + icon('userPlus') + t('後加玩家', 'Add late player') + '</button>' +
+    '</div>' + addForm;
+
+  document.getElementById('chipValueInline').oninput = function(e){
+    state.game.chipValue = parseNum(e.target.value);
+    persist(); refreshComputed();
+  };
+  document.getElementById('saveGameBtn').onclick = saveToHistory;
+  document.getElementById('copyBtn').onclick = copySettlement;
+  document.getElementById('settleImgBtn').onclick = function(){
+    if(!state.unlocked){ openUnlockModal(t('結算圖', 'Settlement image')); return; }
+    downloadSettlementImage();
+  };
+  document.getElementById('csvBtn').onclick = exportCsv;
+  document.getElementById('addPlayerBtn').onclick = function(){
+    ui.showAddPlayer = !ui.showAddPlayer; renderScore();
+    var inp = document.getElementById('newPlayerName');
+    if(inp) inp.focus();
+  };
+  var form = document.getElementById('addPlayerForm');
+  if(form) form.onsubmit = function(e){
+    e.preventDefault();
+    addPlayer(
+      document.getElementById('newPlayerName').value,
+      document.getElementById('newPlayerBuyIn').value,
+      document.getElementById('newPlayerStep').value
+    );
+  };
+}
+
+function renderSettle(){
+  var panel = document.getElementById('settlePanel');
+  if(!panel || !state.game) return;
+  var rows = computeRows(state.game);
+  var transfers = settle(rows);
+  var list = transfers.length === 0
+    ? '<p style="background:rgba(0,0,0,.25);border-radius:1rem;padding:1rem;font-size:.875rem;color:var(--dim);margin:0">' + t('未有需要付款嘅玩家，或者全場打和。', 'Nobody needs to pay yet, or the game is exactly even.') + '</p>'
+    : '<ul class="transfers">' + transfers.map(function(t){
+        return '<li><span class="who">' + esc(t.from) + '</span>' + icon('arrowRight') +
+          '<span class="who">' + esc(t.to) + '</span>' +
+          '<span class="amt serif">' + fmtMoney(t.amount) + '</span></li>';
+      }).join('') + '</ul>';
+  function payList(filterFn, amountFn){
+    var items = rows.filter(filterFn);
+    if(!items.length) return '<li class="dim-c">' + t('沒有', 'None') + '</li>';
+    return items.map(function(r){
+      return '<li><span class="who">' + esc(r.name) + '</span><span>' + fmtMoney(amountFn(r)) + '</span></li>';
+    }).join('');
+  }
+  panel.innerHTML =
+    '<h2 class="serif">' + t('結算：邊個俾邊個', 'Settlement: who pays whom') + '</h2>' +
+    '<p class="sub">' + t('已用最少轉賬次數配對輸家同贏家。', 'Losers are matched to winners with the fewest transfers.') + '</p>' +
+    list +
+    '<div class="pay-grid">' +
+      '<div class="pay-box"><h4 class="lose-c">' + t('要付錢', 'Owes') + '</h4><ul>' +
+        payList(function(r){return r.netMoney < -0.0001;}, function(r){return Math.abs(r.netMoney);}) + '</ul></div>' +
+      '<div class="pay-box"><h4 class="win-c">' + t('應收錢', 'Receives') + '</h4><ul>' +
+        payList(function(r){return r.netMoney > 0.0001;}, function(r){return r.netMoney;}) + '</ul></div>' +
+    '</div>';
+}
+
+/* Update computed displays without re-rendering inputs (keeps focus while typing). */
+function refreshComputed(){
+  if(!state.game) return;
+  var rows = computeRows(state.game);
+  var leaderNet = Math.max.apply(null, [0].concat(rows.map(function(r){return r.netMoney;})));
+  rows.forEach(function(row, index){
+    var netEl = document.querySelector('[data-net="' + index + '"]');
+    if(netEl){
+      netEl.textContent = signed(row.netMoney, fmtMoney);
+      netEl.className = 'net serif ' + (row.netMoney > 0 ? 'win-c' : row.netMoney < 0 ? 'lose-c' : 'dim-c');
+    }
+    var chipsEl = document.querySelector('[data-net-chips="' + index + '"]');
+    if(chipsEl) chipsEl.textContent = signed(row.netChips, fmtChips) + t(' 粒籌碼', ' chips');
+    var statusEl = document.querySelector('[data-status="' + index + '"]');
+    if(statusEl){
+      var statusKey = row.netChips > 0 ? 'win' : row.netChips < 0 ? 'lose' : 'flat';
+      statusEl.textContent = statusKey === 'win' ? t('贏', 'Winning') : statusKey === 'lose' ? t('輸', 'Losing') : t('平手', 'Even');
+      statusEl.className = 'tag ' + (statusKey === 'win' ? 'tag-win' : statusKey === 'lose' ? 'tag-lose' : 'tag-flat');
+    }
+    var card = document.querySelector('[data-card="' + index + '"]');
+    if(card){
+      var isLeader = leaderNet > 0 && row.netMoney === leaderNet;
+      card.classList.toggle('leader', isLeader);
+      var leaderTag = card.querySelector('.tag-leader');
+      if(isLeader && !leaderTag && statusEl){
+        var tag = document.createElement('span');
+        tag.className = 'tag tag-leader';
+        tag.innerHTML = icon('crown') + t('領先', 'Leader');
+        statusEl.parentNode.insertBefore(tag, statusEl);
+      }else if(!isLeader && leaderTag){
+        leaderTag.remove();
+      }
+    }
+  });
+  /* Score panel totals (but not the chip-value input being typed in) */
+  var active = document.activeElement;
+  var chipValFocused = active && active.id === 'chipValueInline';
+  var savedChipVal = chipValFocused ? active.value : null;
+  renderScore();
+  if(chipValFocused){
+    var inp = document.getElementById('chipValueInline');
+    if(inp){ inp.value = savedChipVal; inp.focus(); }
+  }
+  renderSettle();
+}
+
+function bindCardEvents(){
+  document.querySelectorAll('[data-player-name]').forEach(function(inp){
+    var i = Number(inp.dataset.playerName);
+    inp.oninput = function(){
+      state.game.players[i].name = inp.value; persist(); renderSettle();
+    };
+    inp.onblur = function(){
+      if(!inp.value.trim()){
+        state.game.players[i].name = t('玩家 {0}', 'Player {0}', i+1);
+        inp.value = state.game.players[i].name;
+        persist(); renderSettle();
+      }
+    };
+  });
+  document.querySelectorAll('[data-buyin]').forEach(function(inp){
+    var i = Number(inp.dataset.buyin);
+    inp.oninput = function(){
+      state.game.players[i].buyInChips = parseNum(inp.value);
+      persist(); refreshComputed();
+    };
+  });
+  document.querySelectorAll('[data-final]').forEach(function(inp){
+    var i = Number(inp.dataset.final);
+    inp.oninput = function(){
+      state.game.players[i].finalChips = parseNum(inp.value);
+      persist(); refreshComputed();
+    };
+  });
+  document.querySelectorAll('[data-step]').forEach(function(inp){
+    var i = Number(inp.dataset.step);
+    inp.oninput = function(){
+      var v = Math.max(1, parseNum(inp.value) || 1);
+      state.game.players[i].adjustStep = v; persist();
+      document.querySelectorAll('[data-step-label="' + i + '"]').forEach(function(el){
+        el.textContent = fmtChips(v);
+      });
+    };
+  });
+  document.querySelectorAll('[data-adjust]').forEach(function(btn){
+    btn.onclick = function(){
+      adjustBuyIn(Number(btn.dataset.adjust), Number(btn.dataset.sign));
+    };
+  });
+  document.querySelectorAll('[data-remove-player]').forEach(function(btn){
+    btn.onclick = function(){ removePlayer(Number(btn.dataset.removePlayer)); };
+  });
+  document.querySelectorAll('[data-count]').forEach(function(btn){
+    btn.onclick = function(){
+      var i = Number(btn.dataset.count);
+      if(!state.unlocked){ openUnlockModal(t('數籌碼器', 'Chip counter')); return; }
+      openChipCounter(i);
+    };
+  });
+}
+
+function renderQuickbar(){
+  var root = document.getElementById('quickbarRoot');
+  if(!state.game){ root.innerHTML = ''; return; }
+  root.innerHTML =
+    '<div class="quickbar">' +
+      '<button type="button" class="btn-gold" id="qbSave">' + icon('save') + t('儲存今局', 'Save game') + '</button>' +
+      '<button type="button" class="btn-ghost" id="qbCopy">' + icon(ui.copied ? 'check' : 'copy') + (ui.copied ? t('已複製', 'Copied') : t('複製結算', 'Copy settlement')) + '</button>' +
+    '</div>';
+  document.getElementById('qbSave').onclick = saveToHistory;
+  document.getElementById('qbCopy').onclick = copySettlement;
+}
+
+/* ================= Render: history ================= */
+function renderHistory(){
+  var panel = document.getElementById('historyPanel');
+  var history = state.history;
+  var body;
+  if(history.length === 0){
+    body = '<div class="dash-empty"><p class="t">' + t('未有已儲存局數', 'No saved games yet') + '</p>' +
+      '<p>' + t('打完一局按「儲存這一局」，就會出現喺度。', 'Finish a game and tap “Save this game” — it will show up here.') + '</p></div>';
+  }else{
+    body = '<ul class="history-list">' + history.map(function(h){
+      var hRows = computeRows(h);
+      var hTransfers = settle(hRows);
+      var hBuyIn = hRows.reduce(function(s,r){return s + r.buyInChips;}, 0);
+      var hFinal = hRows.reduce(function(s,r){return s + r.finalChips;}, 0);
+      var open = ui.openHistoryId === h.id;
+      var when = new Date(h.savedAt).toLocaleString(LANG === 'en' ? 'en-GB' : 'zh-HK',{
+        year:'numeric', month:'numeric', day:'numeric',
+        hour:'2-digit', minute:'2-digit', hour12:false
+      });
+      var detail = '';
+      if(open){
+        detail = '<div class="history-body"><ul>' + hRows.map(function(r){
+          var cls = r.netMoney > 0 ? 'win-c' : r.netMoney < 0 ? 'lose-c' : 'dim-c';
+          return '<li><span class="who">' + esc(r.name) +
+            ' <span class="dim-c">（' + fmtChips(r.buyInChips) + ' → ' + fmtChips(r.finalChips) + '）</span></span>' +
+            '<span class="' + cls + '" style="font-weight:700;flex:none">' + signed(r.netMoney, fmtMoney) + '</span></li>';
+        }).join('') + '</ul>' +
+        '<p class="fine" style="font-variant-numeric:tabular-nums">' + t('總買入 {0} 粒 · 總剩餘 {1} 粒', 'Total buy-in {0} chips · total remaining {1} chips', fmtChips(hBuyIn), fmtChips(hFinal)) + '</p>' +
+        (hTransfers.length
+          ? '<ul style="margin-top:.75rem">' + hTransfers.map(function(t){
+              return '<li><span class="who">' + esc(t.from) + ' → ' + esc(t.to) + '</span>' +
+                '<span class="win-c" style="font-weight:700;flex:none">' + fmtMoney(t.amount) + '</span></li>';
+            }).join('') + '</ul>'
+          : '') +
+        '<button type="button" class="del-btn' + (ui.confirmDeleteId === h.id ? ' confirm' : '') + '" data-del-history="' + h.id + '">' +
+          icon('trash') + (ui.confirmDeleteId === h.id ? t('確認刪除這一局', 'Confirm delete this game') : t('刪除這一局', 'Delete this game')) + '</button></div>';
+      }
+      return '<li class="history-item">' +
+        '<button type="button" class="history-head" data-toggle-history="' + h.id + '" aria-expanded="' + open + '" aria-label="' + t('{0} 嗰局明細', 'Details of the {0} game', esc(when)) + '">' +
+          '<span class="meta"><span class="when">' + esc(when) + '</span>' +
+          '<span class="names">' + esc(h.players.map(function(p){return p.name;}).join(t('、', ', '))) + '</span>' +
+          '<span class="tot">' + t('總買入 {0} 粒 · 每粒 {1}', 'Total buy-in {0} chips · {1} per chip', fmtChips(hBuyIn), fmtMoney(h.chipValue)) + '</span></span>' +
+          icon('chevDown', 'chev' + (open ? ' open' : '')) +
+        '</button>' + detail + '</li>';
+    }).join('') + '</ul>';
+  }
+
+  panel.innerHTML =
+    '<h2 class="serif">' + icon('history') + t('局數記錄', 'Game history') + '</h2>' +
+    '<p class="sub">' + t('儲存咗嘅每一局都會留喺度，撳開睇返結算明細。', 'Every saved game stays here — tap one to see its settlement.') + '</p>' +
+    '<div class="btn-row">' +
+      '<button type="button" class="btn-ghost" id="exportBackupBtn">' + icon('download') + t('匯出備份', 'Export backup') + '</button>' +
+      '<button type="button" class="btn-ghost" id="importBackupBtn">' + icon('upload') + t('匯入備份', 'Import backup') + '</button>' +
+      '<button type="button" class="btn-ghost' + (ui.confirmClearHistory ? ' btn-danger' : '') + '" id="clearHistoryBtn" ' +
+        (history.length === 0 ? 'disabled' : '') + '>' + icon('trash') +
+        (ui.confirmClearHistory ? t('確認清除所有局數', 'Confirm clear all games') : t('清除所有局數', 'Clear all games')) + '</button>' +
+    '</div>' + body;
+
+  document.getElementById('exportBackupBtn').onclick = exportBackup;
+  document.getElementById('importBackupBtn').onclick = function(){
+    document.getElementById('importFile').click();
+  };
+  document.getElementById('clearHistoryBtn').onclick = function(){
+    if(!ui.confirmClearHistory){ ui.confirmClearHistory = true; renderHistory(); return; }
+    ui.confirmClearHistory = false;
+    state.history = []; persist(); renderHistory(); renderPro();
+    flash(t('所有局數記錄已清除。', 'All saved games cleared.'));
+  };
+  panel.querySelectorAll('[data-toggle-history]').forEach(function(btn){
+    btn.onclick = function(){
+      var id = Number(btn.dataset.toggleHistory);
+      ui.openHistoryId = ui.openHistoryId === id ? null : id;
+      ui.confirmDeleteId = null;
+      renderHistory();
+    };
+  });
+  panel.querySelectorAll('[data-del-history]').forEach(function(btn){
+    btn.onclick = function(){
+      var id = Number(btn.dataset.delHistory);
+      if(ui.confirmDeleteId !== id){ ui.confirmDeleteId = id; renderHistory(); return; }
+      ui.confirmDeleteId = null;
+      state.history = state.history.filter(function(h){ return h.id !== id; });
+      persist(); renderHistory(); renderPro();
+      flash(t('已刪除嗰一局。', 'That game has been deleted.'));
+    };
+  });
+}
+
+/* ================= Render: Pro section ================= */
+var PRO_FEATURES = [
+  {icon:'timer',      title:['盲注計時器','Blind timer'],        desc:['自動升盲注，時間到響三聲','Blinds go up automatically, with a triple beep']},
+  {icon:'calculator', title:['數籌碼器','Chip counter'],         desc:['逐種面額數，逐位填入剩餘籌碼','Count by denomination, fill in each player']},
+  {icon:'trophy',     title:['歷史統計','History stats'],        desc:['累計排行榜，邊個贏得最多一目了然','All-time leaderboard — who is up the most']},
+  {icon:'users',      title:['常用玩家名單','Regular players'],  desc:['儲起班底，一撳開局','Save your crew, start in one tap']},
+  {icon:'palette',    title:['牌枱主題','Table themes'],         desc:['5 種牌枱顏色，結算圖跟住轉','5 table colours, settlement image matches']},
+  {icon:'imageDown',  title:['結算圖','Settlement image'],       desc:['一鍵整圖，貼去 WhatsApp 群組','One-tap image for your group chat']}
+];
+function featText(pair){ return LANG === 'en' ? pair[1] : pair[0]; }
+
+function fpsBoxHtml(copyBtnId){
+  return '<div class="fps-box">' +
+    '<div class="fps-info">' +
+      '<p class="fps-label">' + t('FPS 轉數快付款（香港）', 'Pay by FPS (Hong Kong)') + '</p>' +
+      '<p class="fps-number">+852 5131 5734</p>' +
+      '<p class="fps-name">' + t('收款人：Whc', 'Payee: Whc') + '</p>' +
+    '</div>' +
+    '<button type="button" class="btn-ghost fps-copy" id="' + copyBtnId + '">' + icon('copy') + t('複製號碼', 'Copy number') + '</button>' +
+  '</div>';
+}
+function intlBoxHtml(){
+  return '<div class="intl-box"><p>' +
+    t('<b>海外買家：</b>冇香港 FPS 都買到——付款前先聯絡賣家，問 PayPal 或其他國際付款方式，確認金額（約 US$4，頭 20 位約 US$2.5）之後先付款，唔好直接入錢去上面號碼。',
+      '<b>Outside Hong Kong?</b> No FPS needed — contact the seller before paying to arrange PayPal or another international payment option. Confirm the amount first (about US$4, or about US$2.5 for the first 20 buyers); please do not send money to the FPS number above from overseas.') +
+    '</p></div>';
+}
+function bindFpsCopy(copyBtnId){
+  var btn = document.getElementById(copyBtnId);
+  if(!btn) return;
+  btn.onclick = function(){
+    var number = '51315734';
+    function done(){
+      btn.innerHTML = icon('check') + t('已複製', 'Copied');
+      showToast(t('已複製 FPS 號碼 {0}', 'FPS number copied: {0}', number));
+      setTimeout(function(){ btn.innerHTML = icon('copy') + t('複製號碼', 'Copy number'); }, 2000);
+    }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(number).then(done, function(){ fallbackCopy(number); done(); });
+    }else{
+      fallbackCopy(number); done();
+    }
+  };
+}
+
+function renderPro(){
+  var section = document.getElementById('pro');
+  var head =
+    '<div class="pro-head">' +
+      '<h2 class="serif">' + icon('crown') + t('Pro 功能', 'Pro features') + '</h2>' +
+      (state.unlocked
+        ? '<span class="pro-state">' + t('已解鎖 · 全部功能可用', 'Unlocked · everything on') + '</span>'
+        : '<span class="pro-state locked">' + t('未解鎖', 'Locked') + '</span>') +
+      '<p>' + (state.unlocked
+        ? t('盲注計時、歷史統計、常用名單同主題顏色，設定會自動儲存。數籌碼喺每位玩家卡「剩餘籌碼」下面開。',
+            'Blind timer, history stats, regular players and themes — settings save automatically. The chip counter sits under “Remaining chips” on each player card.')
+        : t('基本計分免費任用。Pro 一次性解鎖全部進階功能，唔係月費。',
+            'Basic scoring is free forever. Pro is a one-time unlock for every advanced feature — no subscription.')) + '</p>' +
+    '</div>';
+
+  if(!state.unlocked){
+    section.innerHTML = head +
+      '<div class="panel unlock-panel">' +
+        '<h3 class="serif">' + icon('key') + t('解鎖 Pro', 'Unlock Pro') + '</h3>' +
+        '<div class="price-row">' +
+          '<span class="price serif">HK$28</span>' +
+          '<span class="price-note">' + t('一次性，永久使用（約 US$4）', 'One-time, yours forever (about US$4)') + '</span>' +
+          '<span class="early">' + t('頭 20 位買家 HK$18（約 US$2.5）', 'First 20 buyers HK$18 (about US$2.5)') + '</span>' +
+        '</div>' +
+        '<ul class="feature-list">' + PRO_FEATURES.map(function(f){
+          return '<li>' + icon(f.icon) + '<span style="color:var(--text)"><b>' + featText(f.title) + '</b><span>' + featText(f.desc) + '</span></span></li>';
+        }).join('') + '</ul>' +
+        '<form class="unlock-form" id="unlockForm">' +
+          '<input class="input" id="unlockInput" placeholder="' + t('輸入解鎖碼（例如 PKR-XXXX-XXXX）', 'Enter unlock code (e.g. PKR-XXXX-XXXX)') + '" ' +
+            'aria-label="' + t('Pro 解鎖碼', 'Pro unlock code') + '" autocomplete="off" autocapitalize="characters" spellcheck="false" />' +
+          '<button type="submit" class="btn-gold" id="unlockBtn">' + icon('lock') + t('解鎖', 'Unlock') + '</button>' +
+        '</form>' +
+        '<p class="unlock-msg' + (ui.unlockError ? ' err' : '') + '" id="unlockMsg" role="status">' + esc(ui.unlockError) + '</p>' +
+        fpsBoxHtml('fpsCopyBtn') +
+        intlBoxHtml() +
+        '<p class="buy-note">' +
+        t('點買：用上面 FPS 號碼付款 HK$28（頭 20 位買家 HK$18），付款後將截圖傳俾賣家核對，收到解鎖碼後喺上面入碼即刻解鎖，呢部裝置會記住，之後離線都用得。每條解鎖碼只可啟用一部裝置。換手機或者清瀏覽器資料之前，請先用「匯出備份」留底，喺新裝置匯入備份後再入返同一條碼就得；冇備份嘅話請聯絡賣家重置。請自己留底條碼。美金價只供參考，最終金額以賣家確認為準。',
+          'How to buy: pay HK$28 (HK$18 for the first 20 buyers) to the FPS number above, or contact the seller for PayPal / international payment. Send the seller your payment screenshot; you will receive an unlock code — enter it above and Pro unlocks instantly on this device, and keeps working offline. Each unlock code activates one device only. Before changing phone or clearing browser data, export a backup and import it on the new device, then enter the same code again; without a backup, contact the seller to reset it. Keep your code safe. US$ prices are a guide; the seller confirms the final amount.') +
+        '</p>' +
+      '</div>';
+    bindFpsCopy('fpsCopyBtn');
+    document.getElementById('unlockForm').onsubmit = function(e){
+      e.preventDefault();
+      tryUnlock(document.getElementById('unlockInput').value, document.getElementById('unlockMsg'),
+        document.getElementById('unlockBtn'));
+    };
+    return;
+  }
+
+  section.innerHTML = head +
+    '<div class="pro-grid">' +
+      '<div class="panel span2" id="blindPanel"></div>' +
+      '<div class="panel" id="statsPanel"></div>' +
+      '<div class="panel" id="rosterPanel"></div>' +
+      '<div class="panel span2" id="themePanel"></div>' +
+    '</div>';
+  renderBlindTimer();
+  renderStats();
+  renderRoster();
+  renderThemes();
+}
+
+/* ---- Blind timer ---- */
+var timer = {level:1, secondsLeft:0, running:false, endAt:0, interval:null, audio:null};
+function niceRound(v){
+  if(v < 20) return Math.max(1, Math.round(v));
+  if(v < 100) return Math.round(v / 5) * 5;
+  if(v < 1000) return Math.round(v / 25) * 25;
+  return Math.round(v / 100) * 100;
+}
+function blindsFor(config, level){
+  var scale = Math.pow(config.multiplier, level - 1);
+  var sb = niceRound(config.smallBlind * scale);
+  var bb = niceRound(config.bigBlind * scale);
+  if(bb <= sb) bb = sb * 2;
+  return {sb:sb, bb:bb};
+}
+function timerDuration(){ return state.pro.blind.levelMinutes * 60; }
+function beep(){
+  try{
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC) return;
+    if(!timer.audio) timer.audio = new AC();
+    var ctx = timer.audio;
+    if(ctx.resume) ctx.resume();
+    for(var i = 0; i < 3; i++){
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.frequency.value = 880;
+      gain.gain.value = 0.15;
+      osc.connect(gain); gain.connect(ctx.destination);
+      var start = ctx.currentTime + i * 0.35;
+      osc.start(start); osc.stop(start + 0.25);
+    }
+  }catch(e){}
+}
+function renderBlindTimer(){
+  var panel = document.getElementById('blindPanel');
+  if(!panel) return;
+  var config = state.pro.blind;
+  var duration = timerDuration();
+  if(timer.secondsLeft <= 0 && !timer.running) timer.secondsLeft = duration;
+  var cur = blindsFor(config, timer.level);
+  var next = blindsFor(config, timer.level + 1);
+  var mm = Math.floor(timer.secondsLeft / 60);
+  var ss = timer.secondsLeft % 60;
+  var urgent = timer.running && timer.secondsLeft <= 60;
+  var pct = Math.max(0, Math.min(100, (timer.secondsLeft / duration) * 100));
+  var runLabel = timer.running ? t('暫停', 'Pause')
+    : (timer.level === 1 && timer.secondsLeft === duration ? t('開始計時', 'Start timer') : t('繼續', 'Resume'));
+
+  panel.innerHTML =
+    '<div class="timer-top"><h3 class="serif">' + icon('timer') + t('盲注計時器', 'Blind timer') + '</h3>' + proBadge() +
+      '<span class="next">' + t('第 {0} 級 · 下一級 {1} / {2}', 'Level {0} · next {1} / {2}', timer.level, fmtChips(next.sb), fmtChips(next.bb)) + '</span></div>' +
+    '<div class="timer-grid">' +
+      '<div class="timer-center">' +
+        '<p class="timer-label">' + t('而家盲注（小盲 / 大盲）', 'Current blinds (small / big)') + '</p>' +
+        '<p class="blinds serif">' + fmtChips(cur.sb) + ' / ' + fmtChips(cur.bb) + '</p>' +
+        '<p class="clock serif' + (urgent ? ' urgent' : '') + '" role="timer" aria-label="' + t('呢級仲剩 {0} 分 {1} 秒', '{0} min {1} sec left in this level', mm, ss) + '">' +
+          String(mm).padStart(2,'0') + ':' + String(ss).padStart(2,'0') + '</p>' +
+        '<div class="progress" aria-hidden="true"><div class="' + (urgent ? 'urgent' : '') + '" style="width:' + pct + '%"></div></div>' +
+      '</div>' +
+      '<div class="timer-btns">' +
+        '<button type="button" class="btn-gold" id="timerToggle">' + icon(timer.running ? 'pause' : 'play') + runLabel + '</button>' +
+        '<div class="pair">' +
+          '<button type="button" class="btn-ghost" id="timerPrev" aria-label="' + t('返去上一級盲注', 'Back to previous blind level') + '" ' + (timer.level <= 1 ? 'disabled' : '') + '>' + icon('skipBack') + t('上一級', 'Prev level') + '</button>' +
+          '<button type="button" class="btn-ghost" id="timerNext" aria-label="' + t('跳去下一級盲注', 'Jump to next blind level') + '">' + t('下一級', 'Next level') + icon('skipFwd') + '</button>' +
+        '</div>' +
+        '<button type="button" class="btn-ghost" id="timerReset">' + icon('rotate') + t('重置計時器', 'Reset timer') + '</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="blind-config">' +
+      '<div><label class="label" for="blindSb">' + t('起始小盲（粒）', 'Starting small blind (chips)') + '</label>' +
+        '<input class="input" id="blindSb" type="number" inputmode="numeric" min="1" value="' + config.smallBlind + '" /></div>' +
+      '<div><label class="label" for="blindBb">' + t('起始大盲（粒）', 'Starting big blind (chips)') + '</label>' +
+        '<input class="input" id="blindBb" type="number" inputmode="numeric" min="1" value="' + config.bigBlind + '" /></div>' +
+      '<div><label class="label" for="blindMinutes">' + t('每級分鐘', 'Minutes per level') + '</label>' +
+        '<select class="input" id="blindMinutes">' +
+          [5,10,15,20,30,45,60].map(function(m){
+            return '<option value="' + m + '"' + (config.levelMinutes === m ? ' selected' : '') + '>' + t('{0} 分鐘', '{0} min', m) + '</option>';
+          }).join('') +
+        '</select></div>' +
+      '<div><label class="label" for="blindMultiplier">' + t('每級升幅', 'Increase per level') + '</label>' +
+        '<select class="input" id="blindMultiplier">' +
+          [[1.5,t('×1.5（慢）','×1.5 (slow)')],[2,t('×2（標準）','×2 (standard)')],[2.5,t('×2.5（快）','×2.5 (fast)')],[3,t('×3（極速）','×3 (turbo)')]].map(function(o){
+            return '<option value="' + o[0] + '"' + (config.multiplier === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+          }).join('') +
+        '</select></div>' +
+    '</div>' +
+    '<p class="fine">' + t('時間到會自動升一級並響三聲，唔使自己記住升盲注。', 'When time runs out the blinds go up automatically with a triple beep — no need to remember.') + '</p>';
+
+  document.getElementById('timerToggle').onclick = function(){
+    if(timer.running){
+      timer.running = false;
+      clearInterval(timer.interval);
+    }else{
+      timer.endAt = Date.now() + timer.secondsLeft * 1000;
+      timer.running = true;
+      clearInterval(timer.interval);
+      timer.interval = setInterval(timerTick, 250);
+    }
+    renderBlindTimer();
+  };
+  document.getElementById('timerPrev').onclick = function(){ jumpLevel(-1); };
+  document.getElementById('timerNext').onclick = function(){ jumpLevel(1); };
+  document.getElementById('timerReset').onclick = function(){
+    timer.running = false;
+    clearInterval(timer.interval);
+    timer.level = 1;
+    timer.secondsLeft = timerDuration();
+    renderBlindTimer();
+  };
+  document.getElementById('blindSb').onchange = function(e){
+    var v = parseNum(e.target.value);
+    if(v > 0){ state.pro.blind.smallBlind = v; persist(); }
+    renderBlindTimer();
+  };
+  document.getElementById('blindBb').onchange = function(e){
+    var v = parseNum(e.target.value);
+    if(v > 0){ state.pro.blind.bigBlind = v; persist(); }
+    renderBlindTimer();
+  };
+  document.getElementById('blindMinutes').onchange = function(e){
+    state.pro.blind.levelMinutes = Number(e.target.value);
+    timer.running = false;
+    clearInterval(timer.interval);
+    timer.secondsLeft = timerDuration();
+    persist(); renderBlindTimer();
+  };
+  document.getElementById('blindMultiplier').onchange = function(e){
+    state.pro.blind.multiplier = Number(e.target.value);
+    persist(); renderBlindTimer();
+  };
+}
+function jumpLevel(delta){
+  timer.level = Math.max(1, timer.level + delta);
+  timer.secondsLeft = timerDuration();
+  if(timer.running) timer.endAt = Date.now() + timerDuration() * 1000;
+  renderBlindTimer();
+}
+function timerTick(){
+  var remain = Math.ceil((timer.endAt - Date.now()) / 1000);
+  if(remain > 0){
+    if(remain !== timer.secondsLeft){
+      timer.secondsLeft = remain;
+      renderBlindTimer();
+    }
+  }else{
+    timer.level += 1;
+    timer.endAt = Date.now() + timerDuration() * 1000;
+    timer.secondsLeft = timerDuration();
+    beep();
+    if(navigator.vibrate) navigator.vibrate([200,100,200]);
+    renderBlindTimer();
+  }
+}
+
+/* ---- History stats ---- */
+function renderStats(){
+  var panel = document.getElementById('statsPanel');
+  if(!panel) return;
+  var history = state.history;
+  var head = '<h3 class="serif">' + icon('trophy') + t('歷史統計', 'History stats') + ' ' + proBadge() + '</h3>' +
+    '<p class="sub">' + t('由已儲存局數計出邊個贏得最多、累計輸贏幾多。', 'From your saved games: who has won the most, and everyone\'s running total.') + '</p>';
+  if(history.length === 0){
+    panel.innerHTML = head +
+      '<div class="dash-empty" style="margin-top:0"><p class="t">' + t('未有統計', 'No stats yet') + '</p>' +
+      '<p>' + t('儲存咗第一局之後，呢度會出現累計排行榜。', 'Save your first game and the all-time leaderboard appears here.') + '</p></div>';
+    return;
+  }
+  var map = {}, order = [], totalBuyInMoney = 0;
+  history.forEach(function(h){
+    h.players.forEach(function(p){
+      var net = (p.finalChips - p.buyInChips) * h.chipValue;
+      totalBuyInMoney += p.buyInChips * h.chipValue;
+      if(!map[p.name]){
+        map[p.name] = {name:p.name, games:0, wins:0, net:0, best:-Infinity};
+        order.push(p.name);
+      }
+      var e = map[p.name];
+      e.games += 1;
+      if(net > 0.0001) e.wins += 1;
+      e.net += net;
+      e.best = Math.max(e.best, net);
+    });
+  });
+  var entries = order.map(function(n){ return map[n]; })
+    .sort(function(a,b){ return b.net - a.net; });
+  var maxAbs = Math.max.apply(null, [1].concat(entries.map(function(e){ return Math.abs(e.net); })));
+
+  panel.innerHTML = head +
+    '<div class="stats3">' +
+      '<div class="stat"><p class="k">' + t('已儲存局數', 'Saved games') + '</p><p class="v serif">' + history.length + '</p></div>' +
+      '<div class="stat"><p class="k">' + t('參與玩家', 'Players') + '</p><p class="v serif">' + entries.length + '</p></div>' +
+      '<div class="stat"><p class="k">' + t('總買入金額', 'Total buy-ins') + '</p><p class="v serif">' + fmtMoney(totalBuyInMoney) + '</p></div>' +
+    '</div>' +
+    '<ul class="rank">' + entries.map(function(e, i){
+      var cls = e.net > 0 ? 'win-c' : e.net < 0 ? 'lose-c' : 'dim-c';
+      return '<li><div class="row1">' +
+        '<span class="pos serif">' + (i+1) + '</span>' +
+        '<span class="who">' + esc(e.name) + (i === 0 && e.net > 0 ? icon('crown') : '') + '</span>' +
+        '<span class="net2 serif ' + cls + '">' + signed(e.net, fmtMoney) + '</span></div>' +
+        '<div class="row2"><div class="bar"><div style="width:' + (Math.abs(e.net) / maxAbs * 100) +
+          '%;background:' + (e.net >= 0 ? 'var(--win)' : 'var(--lose)') + '"></div></div>' +
+        '<span class="meta">' + t('{0} 局 · 贏 {1} 局 · 最勁一局 {2}', '{0} games · {1} won · best game {2}', e.games, e.wins, signed(e.best, fmtMoney)) + '</span></div></li>';
+    }).join('') + '</ul>';
+}
+
+/* ---- Roster ---- */
+function renderRoster(){
+  var panel = document.getElementById('rosterPanel');
+  if(!panel) return;
+  var roster = state.pro.roster;
+  var list = roster.length === 0
+    ? '<p class="dash-empty" style="margin:0 0 1rem;padding:1.5rem 1rem">' + t('未有常用玩家，喺下面加入第一位。', 'No regular players yet — add the first one below.') + '</p>'
+    : '<ul class="roster">' + roster.map(function(name){
+        return '<li>' + esc(name) +
+          '<button type="button" data-roster-remove="' + esc(name) + '" aria-label="' + t('由常用名單移除 {0}', 'Remove {0} from regular players', esc(name)) + '">' + icon('x') + '</button></li>';
+      }).join('') + '</ul>';
+  panel.innerHTML =
+    '<h3 class="serif">' + icon('users') + t('常用玩家名單', 'Regular players') + ' ' + proBadge() + '</h3>' +
+    '<p class="sub">' + t('儲起班底名單，下次一撳就開局，唔使次次打名。', 'Save your crew once — next game starts in one tap, no re-typing names.') + '</p>' +
+    list +
+    '<form class="inline-form" id="rosterForm">' +
+      '<input class="input" id="rosterInput" maxlength="20" placeholder="' + t('玩家名稱', 'Player name') + '" aria-label="' + t('加入常用玩家名稱', 'Add a regular player') + '" />' +
+      '<button type="submit" class="btn-ghost" style="flex:none">' + icon('userPlus') + t('加入', 'Add') + '</button>' +
+    '</form>' +
+    '<div class="btn-row" style="margin-top:1rem">' +
+      '<button type="button" class="btn-gold" id="rosterStartBtn" ' + (roster.length < 2 ? 'disabled' : '') + '>' +
+        icon('play') + (state.game && ui.confirmRestart ? t('確認一撳開局（覆蓋今局）', 'Confirm one-tap start (replaces this game)') : t('一撳開局', 'One-tap start')) + '</button>' +
+      '<button type="button" class="btn-ghost" id="rosterSaveBtn">' + icon('save') +
+        (state.game ? t('儲起今局玩家', 'Save this game\'s players') : t('儲起開局設定名單', 'Save setup list')) + '</button>' +
+    '</div>' +
+    (roster.length > 11 ? '<p class="fine">' + t('一撳開局會用名單頭 11 位玩家。', 'One-tap start uses the first 11 players on the list.') + '</p>' : '');
+
+  panel.querySelectorAll('[data-roster-remove]').forEach(function(btn){
+    btn.onclick = function(){
+      state.pro.roster = state.pro.roster.filter(function(n){ return n !== btn.dataset.rosterRemove; });
+      persist(); renderRoster();
+    };
+  });
+  document.getElementById('rosterForm').onsubmit = function(e){
+    e.preventDefault();
+    var inp = document.getElementById('rosterInput');
+    addToRoster([inp.value]);
+    renderRoster();
+    var next = document.getElementById('rosterInput');
+    if(next) next.focus();
+  };
+  document.getElementById('rosterStartBtn').onclick = startFromRoster;
+  document.getElementById('rosterSaveBtn').onclick = function(){
+    addToRoster(state.game
+      ? state.game.players.map(function(p){ return p.name; })
+      : state.setup.names.slice(0, state.setup.count));
+    renderRoster();
+  };
+}
+
+/* ---- Themes ---- */
+function renderThemes(){
+  var panel = document.getElementById('themePanel');
+  if(!panel) return;
+  panel.innerHTML =
+    '<h3 class="serif">' + icon('palette') + t('牌枱主題', 'Table themes') + ' ' + proBadge() + '</h3>' +
+    '<p class="sub">' + t('換個牌枱色，結算圖都會跟住用同一隻色。', 'Change the table colour — the settlement image follows suit.') + '</p>' +
+    '<div class="themes">' + Object.keys(THEMES).map(function(id){
+      var theme = THEMES[id];
+      var themeLabel = LANG === 'en' ? theme.labelEn : theme.label;
+      var selected = state.pro.theme === id;
+      return '<button type="button" class="theme-btn' + (selected ? ' on' : '') + '" data-theme="' + id + '" ' +
+        'aria-label="' + t('主題 {0}', '{0} theme', themeLabel) + '" aria-pressed="' + selected + '">' +
+        '<span class="chip-disc" style="background:' + theme.vars['--surface-2'] + '" aria-hidden="true">' +
+          (selected ? icon('check') : '$') + '</span>' + themeLabel + '</button>';
+    }).join('') + '</div>';
+  panel.querySelectorAll('[data-theme]').forEach(function(btn){
+    btn.onclick = function(){
+      state.pro.theme = btn.dataset.theme;
+      persist(); applyTheme(); renderThemes();
+    };
+  });
+}
+
+/* ================= Actions ================= */
+function startGame(){
+  if(state.game && !ui.confirmRestart){
+    ui.confirmRestart = true;
+    renderSetup(); if(state.unlocked) renderRoster();
+    return;
+  }
+  ui.confirmRestart = false;
+  ui.confirmClear = false;
+  var names = [];
+  for(var i = 0; i < state.setup.count; i++){
+    var raw = (state.setup.names[i] || '').trim();
+    names.push(raw || t('玩家 {0}', 'Player {0}', i+1));
+  }
+  state.game = {
+    chipValue: parseNum(state.setup.chipValue),
+    players: names.map(function(name){
+      return {name:name, buyInChips:0, finalChips:0, adjustStep:1000};
+    })
+  };
+  persist(); renderSetup(); renderGame(); if(state.unlocked) renderRoster();
+  flash(t('計分表已建立，入買入籌碼就可以開始。', 'Scoreboard created — enter buy-in chips to get going.'));
+}
+function loadDemo(){
+  state.setup.count = DEMO.players.length;
+  state.setup.names = DEMO.players.map(function(p){ return p.name; });
+  state.setup.chipValue = String(DEMO.chipValue);
+  state.game = JSON.parse(JSON.stringify(DEMO));
+  ui.confirmRestart = false; ui.confirmClear = false;
+  persist(); renderSetup(); renderGame(); if(state.unlocked) renderRoster();
+  flash(t('已載入示範資料，改完數字就係你嗰局。', 'Demo game loaded — change the numbers to make it yours.'));
+}
+function clearCurrent(){
+  if(!ui.confirmClear){
+    ui.confirmClear = true; renderSetup(); return;
+  }
+  ui.confirmClear = false;
+  if(state.game){
+    state.setup.count = state.game.players.length;
+    state.setup.names = state.game.players.map(function(p){ return p.name; });
+    state.setup.chipValue = String(state.game.chipValue);
+  }
+  state.game = null;
+  persist(); renderSetup(); renderGame(); if(state.unlocked) renderRoster();
+  flash(t('目前牌局已清空，名單保留咗喺開局設定，方便開下一局。', 'Current game cleared. Names are kept in Game setup for the next game.'));
+}
+function adjustBuyIn(index, sign){
+  var p = state.game.players[index];
+  p.buyInChips = Math.max(0, p.buyInChips + sign * Math.max(1, p.adjustStep));
+  var inp = document.querySelector('[data-buyin="' + index + '"]');
+  if(inp) inp.value = p.buyInChips === 0 ? '' : p.buyInChips;
+  persist(); refreshComputed();
+}
+function removePlayer(index){
+  if(state.game.players.length <= 2) return;
+  state.game.players.splice(index, 1);
+  persist(); renderGame();
+}
+function addPlayer(name, buyIn, step){
+  if(!state.game || state.game.players.length >= 11) return;
+  var finalName = name.trim() || t('玩家 {0}', 'Player {0}', state.game.players.length + 1);
+  state.game.players.push({
+    name: finalName,
+    buyInChips: parseNum(buyIn),
+    finalChips: 0,
+    adjustStep: Math.max(1, parseNum(step) || 1000)
+  });
+  ui.showAddPlayer = false;
+  persist(); renderGame();
+  flash(t('已加入 {0}。', '{0} added.', finalName));
+}
+function addToRoster(names){
+  var cleaned = names.map(function(n){ return n.trim(); }).filter(Boolean);
+  if(!cleaned.length) return;
+  cleaned.forEach(function(name){
+    if(state.pro.roster.indexOf(name) === -1 && state.pro.roster.length < 30){
+      state.pro.roster.push(name);
+    }
+  });
+  persist();
+  flash(t('已加入常用玩家名單：{0}。', 'Added to regular players: {0}.', cleaned.join(t('、', ', '))));
+}
+function startFromRoster(){
+  var names = state.pro.roster.slice(0, 11);
+  if(names.length < 2){
+    flash(t('常用名單至少要有 2 位玩家先開到局。', 'You need at least 2 regular players to start.'));
+    return;
+  }
+  if(state.game && !ui.confirmRestart){
+    ui.confirmRestart = true;
+    renderSetup(); renderRoster();
+    flash(t('再撳一次「一撳開局」，會覆蓋今局。', 'Tap “One-tap start” again to replace this game.'));
+    return;
+  }
+  ui.confirmRestart = false;
+  state.setup.count = names.length;
+  state.setup.names = names.slice();
+  state.game = {
+    chipValue: parseNum(state.setup.chipValue),
+    players: names.map(function(name){
+      return {name:name, buyInChips:0, finalChips:0, adjustStep:1000};
+    })
+  };
+  persist(); renderSetup(); renderGame(); renderRoster();
+  flash(t('已用常用名單開局：{0}。', 'Started with your regulars: {0}.', names.join(t('、', ', '))));
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+function saveToHistory(){
+  if(!state.game) return;
+  state.history.unshift({
+    id: Date.now(),
+    savedAt: new Date().toISOString(),
+    chipValue: state.game.chipValue,
+    players: JSON.parse(JSON.stringify(state.game.players))
+  });
+  persist(); renderHistory(); if(state.unlocked) renderStats();
+  flash(t('已儲存這一局去局數記錄。', 'Game saved to history.'));
+  showToast(t('已儲存這一局去局數記錄。', 'Game saved to history.'));
+}
+
+/* ================= Settlement outputs ================= */
+function settlementText(){
+  if(!state.game) return '';
+  var rows = computeRows(state.game);
+  var transfers = settle(rows);
+  var tot = totals();
+  var lines = [t('每粒籌碼 {0}', 'Per chip: {0}', fmtMoney(state.game.chipValue))];
+  rows.forEach(function(r){
+    lines.push(t('{0}：{1}（買入 {2} → 剩 {3}）', '{0}: {1} (buy-in {2} → left {3})',
+      r.name, signed(r.netMoney, fmtMoney), fmtChips(r.buyInChips), fmtChips(r.finalChips)));
+  });
+  if(transfers.length){
+    lines.push('', t('邊個俾邊個：', 'Who pays whom:'));
+    transfers.forEach(function(tr){
+      lines.push(t('{0} → {1}：{2}', '{0} → {1}: {2}', tr.from, tr.to, fmtMoney(tr.amount)));
+    });
+  }
+  if(Math.abs(tot.diff) > 0.0001){
+    lines.push('', t('注意：全場差 {0} 粒籌碼未對齊。', 'Note: chip totals are out by {0}.', signed(tot.diff, fmtChips)));
+  }
+  return lines.join('\n');
+}
+function copySettlement(){
+  var text = settlementText();
+  function done(){
+    ui.copied = true;
+    renderScore(); renderQuickbar();
+    setTimeout(function(){
+      ui.copied = false;
+      if(state.game){ renderScore(); renderQuickbar(); }
+    }, 2000);
+  }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done, function(){ fallbackCopy(text); done(); });
+  }else{
+    fallbackCopy(text); done();
+  }
+}
+function fallbackCopy(text){
+  var ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try{ document.execCommand('copy'); }catch(e){}
+  ta.remove();
+}
+function exportCsv(){
+  if(!state.game) return;
+  var rows = computeRows(state.game);
+  var transfers = settle(rows);
+  var lines = [t('玩家,買入籌碼,剩餘籌碼,輸贏籌碼,每粒港幣,輸贏港幣',
+    'Player,Buy-in chips,Remaining chips,Net chips,Per chip (HKD),Net (HKD)')];
+  rows.forEach(function(r){
+    lines.push(['"' + r.name.replace(/"/g,'""') + '"', r.buyInChips, r.finalChips,
+      r.netChips, state.game.chipValue, r.netMoney.toFixed(2)].join(','));
+  });
+  lines.push('', t('付款人,收款人,金額(HKD)', 'Payer,Receiver,Amount (HKD)'));
+  transfers.forEach(function(t){
+    lines.push(['"' + t.from.replace(/"/g,'""') + '"',
+      '"' + t.to.replace(/"/g,'""') + '"', t.amount.toFixed(2)].join(','));
+  });
+  download('poker-result-' + Date.now() + '.csv', '\ufeff' + lines.join('\n'), 'text/csv;charset=utf-8');
+}
+function downloadSettlementImage(){
+  if(!state.game) return;
+  var rows = computeRows(state.game);
+  var transfers = settle(rows);
+  var vars = THEMES[state.pro.theme].vars;
+  var W = 1080, rowH = 92, headerH = 300;
+  var transferH = transfers.length ? 110 + transfers.length * 76 : 0;
+  var H = headerH + rows.length * rowH + transferH + 170;
+  var canvas = document.createElement('canvas');
+  canvas.width = W; canvas.height = H;
+  var ctx = canvas.getContext('2d');
+  if(!ctx){
+    flash(t('呢部裝置整唔到結算圖，請用複製結算代替。', 'This device cannot make the settlement image — use Copy settlement instead.'));
+    return;
+  }
+  ctx.fillStyle = vars['--bg'];
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = vars['--surface'];
+  ctx.beginPath();
+  if(ctx.roundRect) ctx.roundRect(36, 36, W - 72, H - 72, 48);
+  else ctx.rect(36, 36, W - 72, H - 72);
+  ctx.fill();
+  ctx.strokeStyle = vars['--accent'];
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = vars['--accent'];
+  ctx.font = '900 76px "Noto Serif TC", serif';
+  ctx.fillText(t('Poker 結算', 'Poker Settlement'), W / 2, 150);
+  ctx.fillStyle = vars['--dim'];
+  ctx.font = '38px sans-serif';
+  var dateLabel = new Date().toLocaleDateString(LANG === 'en' ? 'en-GB' : 'zh-HK',{year:'numeric', month:'long', day:'numeric'});
+  ctx.fillText(dateLabel + t(' · 每粒籌碼 {0}', ' · {0} per chip', fmtMoney(state.game.chipValue)), W / 2, 216);
+  ctx.strokeStyle = vars['--accent'];
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(120, 252); ctx.lineTo(W - 120, 252);
+  ctx.stroke();
+
+  var y = headerH + 30;
+  var sorted = rows.slice().sort(function(a,b){ return b.netMoney - a.netMoney; });
+  sorted.forEach(function(r){
+    ctx.textAlign = 'left';
+    ctx.fillStyle = vars['--text'];
+    ctx.font = 'bold 46px sans-serif';
+    ctx.fillText(r.name, 120, y);
+    ctx.fillStyle = vars['--dim'];
+    ctx.font = '32px sans-serif';
+    ctx.fillText(t('買入 {0} → 剩 {1}', 'Buy-in {0} → left {1}', fmtChips(r.buyInChips), fmtChips(r.finalChips)), 120, y + 44);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = r.netMoney > 0 ? vars['--win'] : r.netMoney < 0 ? vars['--lose'] : vars['--dim'];
+    ctx.font = '900 54px "Noto Serif TC", serif';
+    ctx.fillText(signed(r.netMoney, fmtMoney), W - 120, y + 22);
+    y += rowH;
+  });
+
+  if(transfers.length){
+    y += 30;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = vars['--accent'];
+    ctx.font = 'bold 42px "Noto Serif TC", serif';
+    ctx.fillText(t('邊個俾邊個', 'Who pays whom'), 120, y);
+    y += 66;
+    transfers.forEach(function(t){
+      ctx.fillStyle = vars['--text'];
+      ctx.font = '40px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(t.from + ' → ' + t.to, 120, y);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = vars['--win'];
+      ctx.font = 'bold 44px sans-serif';
+      ctx.fillText(fmtMoney(t.amount), W - 120, y);
+      y += 76;
+    });
+  }
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = vars['--dim'];
+  ctx.font = '30px sans-serif';
+  ctx.fillText(t('Poker 籌碼計分器 · 只供娛樂記錄', 'Poker Chip Scorer · home-game scorekeeping only'), W / 2, H - 84);
+
+  canvas.toBlob(function(blob){
+    if(!blob){
+      flash(t('整唔到結算圖，請用複製結算代替。', 'Could not make the settlement image — use Copy settlement instead.'));
+      return;
+    }
+    var filename = 'poker-settlement-' + Date.now() + '.png';
+    var file = null;
+    try{ file = new File([blob], filename, {type:'image/png'}); }catch(e){}
+    if(file && navigator.canShare && navigator.canShare({files:[file]}) && navigator.share){
+      navigator.share({files:[file], title:t('Poker 結算', 'Poker Settlement')}).catch(function(){
+        saveBlob(blob, filename);
+      });
+    }else{
+      saveBlob(blob, filename);
+    }
+  }, 'image/png');
+}
+function saveBlob(blob, filename){
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+  flash(t('結算圖已下載，可以貼去 WhatsApp。', 'Settlement image downloaded — drop it in your group chat.'));
+}
+
+/* ================= Backup ================= */
+function exportBackup(){
+  var backup = {
+    app: 'poker-chip-scorer',
+    lang: state.lang,
+    deviceId: ensureDeviceId(),
+    exportedAt: new Date().toISOString(),
+    game: state.game,
+    history: state.history,
+    setup: state.setup,
+    pro: state.pro
+  };
+  download('poker-backup-' + Date.now() + '.json',
+    JSON.stringify(backup, null, 2), 'application/json;charset=utf-8');
+  flash(t('備份已匯出，換裝置時用「匯入備份」還原。', 'Backup exported — use Import backup on the new device to restore.'));
+}
+function importBackup(file){
+  var reader = new FileReader();
+  reader.onload = function(){
+    try{
+      var data = JSON.parse(String(reader.result));
+      if(!data || typeof data !== 'object') throw new Error('bad');
+      if(Array.isArray(data.history)){
+        state.history = data.history.filter(function(h){ return h && validGame(h); });
+      }
+      if(validGame(data.game)) state.game = data.game;
+      if(data.lang === 'en' || data.lang === 'zh'){ state.lang = data.lang; LANG = data.lang; }
+      if(data.setup && typeof data.setup === 'object'){
+        state.setup.count = Math.min(11, Math.max(2, parseInt(data.setup.count,10) || 4));
+        if(Array.isArray(data.setup.names)) state.setup.names = data.setup.names.map(String);
+        if(data.setup.chipValue != null) state.setup.chipValue = String(data.setup.chipValue);
+      }
+      if(validDeviceId(data.deviceId)) state.deviceId = data.deviceId;
+      if(data.pro && typeof data.pro === 'object'){
+        if(THEMES[data.pro.theme]) state.pro.theme = data.pro.theme;
+        if(Array.isArray(data.pro.roster)) state.pro.roster = data.pro.roster.map(String).slice(0,30);
+        if(Array.isArray(data.pro.denominations) && data.pro.denominations.length){
+          var denoms = data.pro.denominations.map(Number).filter(function(n){return n>0;}).slice(0,8);
+          if(denoms.length) state.pro.denominations = denoms;
+        }
+        if(data.pro.blind && typeof data.pro.blind === 'object'){
+          var b = data.pro.blind;
+          if(Number(b.smallBlind) > 0) state.pro.blind.smallBlind = Number(b.smallBlind);
+          if(Number(b.bigBlind) > 0) state.pro.blind.bigBlind = Number(b.bigBlind);
+          if(Number(b.levelMinutes) > 0) state.pro.blind.levelMinutes = Number(b.levelMinutes);
+          if(Number(b.multiplier) > 0) state.pro.blind.multiplier = Number(b.multiplier);
+        }
+      }
+      persistNow(); applyTheme(); renderAll();
+      flash(t('備份已匯入。', 'Backup imported.'));
+    }catch(e){
+      flash(t('匯入唔到，個檔案唔似係呢個計分器嘅備份。', 'Import failed — that file does not look like a backup from this scorer.'));
+    }
+  };
+  reader.readAsText(file);
+}
+
+/* ================= Chip counter modal ================= */
+var counter = {counts:[], drafts:[]};
+function openChipCounter(index){
+  ui.counterIndex = index;
+  ui.counterMessage = '';
+  resetCounterCounts();
+  renderCounter();
+}
+function resetCounterCounts(){
+  counter.counts = state.pro.denominations.map(function(){ return 0; });
+  counter.drafts = state.pro.denominations.map(function(d){ return String(d); });
+}
+function closeCounter(){
+  ui.counterIndex = null;
+  ui.counterMessage = '';
+  document.getElementById('modalRoot').innerHTML = '';
+  document.body.style.overflow = '';
+}
+function counterTotals(){
+  var denoms = state.pro.denominations;
+  var total = 0, chipCount = 0;
+  denoms.forEach(function(d, i){
+    var c = counter.counts[i] || 0;
+    total += d * c;
+    chipCount += c;
+  });
+  return {total:total, chipCount:chipCount};
+}
+function renderCounter(){
+  var index = ui.counterIndex;
+  if(index === null || !state.game || !state.game.players[index]){ closeCounter(); return; }
+  var player = state.game.players[index];
+  var playerCount = state.game.players.length;
+  var nextPlayer = state.game.players[index + 1] || null;
+  var denoms = state.pro.denominations;
+  var ct = counterTotals();
+
+  var rowsHtml = denoms.map(function(d, i){
+    var count = counter.counts[i] || 0;
+    var subtotal = d * count;
+    return '<div class="denom' + (count > 0 ? ' has' : '') + '">' +
+      '<div class="denom-top">' +
+        '<div class="denom-chip-wrap">' +
+          '<button type="button" class="chip-disc denom-chip" data-denom-add="' + i + '" ' +
+            'style="background:' + CHIP_COLORS[(i + 2) % CHIP_COLORS.length] + '" ' +
+            'aria-label="' + t('加一粒 {0} 面額籌碼', 'Add one {0} chip', fmtChips(d)) + '">' + fmtChips(d) + '</button>' +
+          (count > 0 ? '<span class="denom-badge">×' + count + '</span>' : '') +
+        '</div>' +
+        '<div class="denom-mid"><label class="label" for="denom-' + i + '">' + t('面額（粒）', 'Denomination') + '</label>' +
+          '<div class="denom-val-row">' +
+            '<input class="denom-val" id="denom-' + i + '" data-denom-val="' + i + '" type="number" inputmode="numeric" min="1" ' +
+              'aria-label="' + t('第 {0} 種籌碼面額', 'Denomination {0}', i+1) + '" value="' + esc(counter.drafts[i] != null ? counter.drafts[i] : String(d)) + '" />' +
+            (denoms.length > 1
+              ? '<button type="button" class="icon-btn" data-denom-remove="' + i + '" aria-label="' + t('刪除 {0} 面額', 'Remove {0} denomination', fmtChips(d)) + '">' + icon('x') + '</button>'
+              : '') +
+          '</div></div>' +
+        '<div class="denom-sub"><p class="k">' + t('小計', 'Subtotal') + '</p>' +
+          '<p class="v serif' + (count > 0 ? ' has' : '') + '">' + fmtChips(subtotal) + '</p></div>' +
+      '</div>' +
+      '<div class="denom-ctrl">' +
+        '<button type="button" class="quick-btn" data-denom-dec="' + i + '" ' + (count === 0 ? 'disabled' : '') + ' aria-label="' + t('減一粒 {0} 面額籌碼', 'Remove one {0} chip', fmtChips(d)) + '">' + icon('minus') + '</button>' +
+        '<input class="qty" data-denom-qty="' + i + '" type="number" inputmode="numeric" min="0" placeholder="0" ' +
+          'aria-label="' + t('{0} 面額數量', 'Number of {0} chips', fmtChips(d)) + '" value="' + (count === 0 ? '' : count) + '" />' +
+        '<button type="button" class="quick-btn" data-denom-inc="' + i + '" aria-label="' + t('加一粒 {0} 面額籌碼（數量）', 'Add one {0} chip (quantity)', fmtChips(d)) + '">' + icon('plus') + '</button>' +
+        '<button type="button" class="quick-btn" data-denom-inc5="' + i + '" aria-label="' + t('加五粒 {0} 面額籌碼', 'Add five {0} chips', fmtChips(d)) + '">+5</button>' +
+        '<button type="button" class="quick-btn" data-denom-inc10="' + i + '" aria-label="' + t('加十粒 {0} 面額籌碼', 'Add ten {0} chips', fmtChips(d)) + '">+10</button>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+
+  var applyBtns;
+  if(ct.total > 0){
+    applyBtns =
+      '<button type="button" class="btn-ghost" id="counterApply" style="flex:1">' + t('填入{0}', 'Fill in for {0}', esc(player.name)) + '</button>' +
+      (nextPlayer
+        ? '<button type="button" class="btn-gold" id="counterApplyNext" style="flex:1">' + t('填入，下一位（{0}）', 'Fill in, next: {0}', esc(nextPlayer.name)) + icon('arrowRight') + '</button>'
+        : '');
+  }else{
+    applyBtns =
+      '<button type="button" class="btn-ghost" id="counterApply" style="flex:1">' + t('填入 0', 'Fill in 0') + '</button>' +
+      (nextPlayer
+        ? '<button type="button" class="btn-gold" id="counterApplyNext" style="flex:1">' + t('填入 0，下一位（{0}）', 'Fill in 0, next: {0}', esc(nextPlayer.name)) + icon('arrowRight') + '</button>'
+        : '');
+  }
+
+  document.getElementById('modalRoot').innerHTML =
+    '<div class="overlay" id="counterOverlay">' +
+      '<div class="dialog" role="dialog" aria-modal="true" aria-label="' + t('數籌碼：{0}', 'Count chips: {0}', esc(player.name)) + '" tabindex="-1" id="counterDialog">' +
+        '<div class="dialog-head"><div class="grow">' +
+          '<h3 class="serif">' + icon('calculator') + t('數籌碼 — {0}', 'Count chips — {0}', esc(player.name)) + ' ' + proBadge() + '</h3>' +
+          '<p>' + t('第 {0} / {1} 位 · 而家剩餘 <b style="color:var(--text)">{2} 粒</b>，填入會覆蓋',
+              'Player {0} of {1} · currently <b style="color:var(--text)">{2} chips</b> left; filling in replaces it',
+              index + 1, playerCount, fmtChips(player.finalChips)) + '</p>' +
+        '</div>' +
+        '<div class="nav-btns">' +
+          '<button type="button" id="counterPrev" aria-label="' + t('上一位玩家', 'Previous player') + '" ' + (index === 0 ? 'disabled' : '') + '>' + icon('chevLeft') + '</button>' +
+          '<button type="button" id="counterNext" aria-label="' + t('下一位玩家', 'Next player') + '" ' + (index >= playerCount - 1 ? 'disabled' : '') + '>' + icon('chevRight') + '</button>' +
+          '<button type="button" id="counterClose" aria-label="' + t('關閉數籌碼器', 'Close chip counter') + '">' + icon('x') + '</button>' +
+        '</div></div>' +
+        '<div class="dialog-body">' +
+          (ui.counterMessage
+            ? '<p class="counter-msg" role="status">' + icon('check') + esc(ui.counterMessage) + '</p>'
+            : '') +
+          '<p style="font-size:.875rem;color:var(--dim);margin:0 0 .75rem">' + t('撳籌碼碟加一粒，或者直接入數量；面額撳入去可以改。', 'Tap a chip to add one, or type the quantity. Tap a denomination to edit it.') + '</p>' +
+          '<div class="denom-list">' + rowsHtml + '</div>' +
+          (denoms.length < 8
+            ? '<button type="button" class="add-denom" id="counterAddDenom" aria-label="' + t('加一種籌碼面額', 'Add a denomination') + '">' + icon('plus') + t('加面額', 'Add denomination') + '</button>'
+            : '') +
+        '</div>' +
+        '<div class="dialog-foot">' +
+          '<div class="counter-total"><span class="k">' + t('合共（{0} 粒籌碼）', 'Total ({0} chips)', fmtChips(ct.chipCount)) + '</span>' +
+            '<span class="v serif">' + fmtChips(ct.total) + '<small>' + t('粒', 'chips') + '</small></span></div>' +
+          (ct.total === 0
+            ? '<p class="fine" style="margin:0 0 .75rem">' + t('未數籌碼之前唔會覆蓋而家嘅剩餘籌碼；如果呢位真係輸晒，用下面「填入 0」。', 'Nothing is overwritten until you fill in. If this player really lost everything, use “Fill in 0” below.') + '</p>'
+            : '') +
+          '<div class="btn-row">' +
+            '<button type="button" class="btn-ghost" id="counterClear" ' + (ct.chipCount === 0 ? 'disabled' : '') + '>' + t('清除數量', 'Clear counts') + '</button>' +
+            applyBtns +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  document.body.style.overflow = 'hidden';
+  bindCounterEvents();
+}
+function setCount(i, v){
+  counter.counts[i] = Math.min(1000000, Math.max(0, Math.floor(v) || 0));
+  /* Re-render but keep focus on the quantity input if that is where the user is. */
+  var active = document.activeElement;
+  var qtyIndex = active && active.dataset ? active.dataset.denomQty : undefined;
+  renderCounter();
+  if(qtyIndex !== undefined){
+    var inp = document.querySelector('[data-denom-qty="' + qtyIndex + '"]');
+    if(inp){
+      inp.focus();
+      var len = inp.value.length;
+      try{ inp.setSelectionRange(len, len); }catch(e){}
+    }
+  }
+}
+function bindCounterEvents(){
+  var overlay = document.getElementById('counterOverlay');
+  overlay.addEventListener('mousedown', function(e){
+    if(e.target === overlay) closeCounter();
+  });
+  document.getElementById('counterClose').onclick = closeCounter;
+  document.getElementById('counterPrev').onclick = function(){
+    ui.counterIndex -= 1; ui.counterMessage = ''; resetCounterCounts(); renderCounter();
+  };
+  document.getElementById('counterNext').onclick = function(){
+    ui.counterIndex += 1; ui.counterMessage = ''; resetCounterCounts(); renderCounter();
+  };
+  document.querySelectorAll('[data-denom-add]').forEach(function(b){
+    b.onclick = function(){ var i = Number(b.dataset.denomAdd); setCount(i, (counter.counts[i] || 0) + 1); };
+  });
+  document.querySelectorAll('[data-denom-inc]').forEach(function(b){
+    b.onclick = function(){ var i = Number(b.dataset.denomInc); setCount(i, (counter.counts[i] || 0) + 1); };
+  });
+  document.querySelectorAll('[data-denom-inc5]').forEach(function(b){
+    b.onclick = function(){ var i = Number(b.dataset.denomInc5); setCount(i, (counter.counts[i] || 0) + 5); };
+  });
+  document.querySelectorAll('[data-denom-inc10]').forEach(function(b){
+    b.onclick = function(){ var i = Number(b.dataset.denomInc10); setCount(i, (counter.counts[i] || 0) + 10); };
+  });
+  document.querySelectorAll('[data-denom-dec]').forEach(function(b){
+    b.onclick = function(){ var i = Number(b.dataset.denomDec); setCount(i, (counter.counts[i] || 0) - 1); };
+  });
+  document.querySelectorAll('[data-denom-qty]').forEach(function(inp){
+    var i = Number(inp.dataset.denomQty);
+    inp.oninput = function(){ setCount(i, parseNum(inp.value)); };
+  });
+  document.querySelectorAll('[data-denom-val]').forEach(function(inp){
+    var i = Number(inp.dataset.denomVal);
+    inp.oninput = function(){ counter.drafts[i] = inp.value; };
+    inp.onblur = function(){
+      var current = state.pro.denominations[i];
+      var v = parseNum(counter.drafts[i] || '');
+      if(v > 0){
+        if(v !== current){
+          state.pro.denominations[i] = v;
+          persist();
+        }
+        counter.drafts[i] = String(v);
+      }else{
+        counter.drafts[i] = String(current);
+      }
+      renderCounter();
+    };
+    inp.onkeydown = function(e){
+      if(e.key === 'Enter'){ e.preventDefault(); inp.blur(); }
+    };
+  });
+  document.querySelectorAll('[data-denom-remove]').forEach(function(b){
+    b.onclick = function(){
+      var i = Number(b.dataset.denomRemove);
+      state.pro.denominations.splice(i, 1);
+      counter.counts.splice(i, 1);
+      counter.drafts.splice(i, 1);
+      persist(); renderCounter();
+    };
+  });
+  var addDenom = document.getElementById('counterAddDenom');
+  if(addDenom) addDenom.onclick = function(){
+    var denoms = state.pro.denominations;
+    var last = denoms[denoms.length - 1] || 1000;
+    var next = Math.min(last * 2, 100000000);
+    denoms.push(next);
+    counter.counts.push(0);
+    counter.drafts.push(String(next));
+    persist(); renderCounter();
+  };
+  document.getElementById('counterClear').onclick = function(){
+    counter.counts = state.pro.denominations.map(function(){ return 0; });
+    renderCounter();
+  };
+  var apply = document.getElementById('counterApply');
+  if(apply) apply.onclick = function(){ applyChipCount(counterTotals().total, false); };
+  var applyNext = document.getElementById('counterApplyNext');
+  if(applyNext) applyNext.onclick = function(){ applyChipCount(counterTotals().total, true); };
+}
+function applyChipCount(total, goNext){
+  var index = ui.counterIndex;
+  if(index === null || !state.game) return;
+  var player = state.game.players[index];
+  if(!player) return;
+  player.finalChips = total;
+  persist();
+  var inp = document.querySelector('[data-final="' + index + '"]');
+  if(inp) inp.value = total === 0 ? '' : total;
+  refreshComputed();
+  var msg = t('已填入 {0} 嘅剩餘籌碼：{1} 粒。', 'Filled in {0}\'s remaining chips: {1}.', player.name, fmtChips(total));
+  var next = state.game.players[index + 1];
+  if(goNext && next){
+    ui.counterIndex = index + 1;
+    ui.counterMessage = msg + t('而家數 {0}。', ' Now counting {0}.', next.name);
+    resetCounterCounts();
+    renderCounter();
+  }else{
+    closeCounter();
+    showToast(msg);
+  }
+}
+document.addEventListener('keydown', function(e){
+  if(e.key === 'Escape' && ui.counterIndex !== null) closeCounter();
+});
+
+/* ================= Unlock (server-verified, one code = one device) ================= */
+function normalizeCode(raw){
+  return String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+/* Accept the code as typed, without separators, or re-dashed as PKR-XXXX-XXXX,
+   so a buyer is not rejected over formatting. Only an "invalid_code" reply
+   moves on to the next form; a recognised code is never retried. */
+function codeVariants(raw){
+  var entered = String(raw || '').trim().toUpperCase();
+  var normalized = normalizeCode(entered);
+  var variants = [];
+  [entered, normalized].forEach(function(v){
+    if(v && variants.indexOf(v) === -1) variants.push(v);
+  });
+  if(/^PKR[A-Z0-9]{8}$/.test(normalized)){
+    var formatted = 'PKR-' + normalized.slice(3, 7) + '-' + normalized.slice(7);
+    if(variants.indexOf(formatted) === -1) variants.push(formatted);
+  }
+  return variants;
+}
+function verifyOnServer(code, deviceId){
+  var controller = window.AbortController ? new AbortController() : null;
+  var timerId = controller ? setTimeout(function(){ controller.abort(); }, 15000) : null;
+  function done(){ if(timerId) clearTimeout(timerId); }
+  return fetch(VERIFY_URL, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({code: code, deviceId: deviceId}),
+    signal: controller ? controller.signal : undefined
+  }).then(function(res){
+    return res.json().catch(function(){ return null; });
+  }).then(function(data){
+    done();
+    return data;
+  }, function(err){
+    done();
+    throw err;
+  });
+}
+function setUnlockMsg(msgEl, text, cls){
+  ui.unlockError = cls === 'err' ? text : '';
+  if(msgEl){
+    msgEl.textContent = text;
+    msgEl.className = 'unlock-msg' + (cls ? ' ' + cls : '');
+  }
+}
+/* Resolves true only when the server confirms activation for this device.
+   Network failure never unlocks. Once unlocked, the flag is stored locally
+   and Pro keeps working offline with no further checks. */
+function tryUnlock(rawCode, msgEl, btnEl){
+  if(ui.unlockBusy) return Promise.resolve(false);
+  if(!normalizeCode(rawCode)){
+    setUnlockMsg(msgEl, t('請先輸入解鎖碼。', 'Please enter your unlock code first.'), 'err');
+    return Promise.resolve(false);
+  }
+  ui.unlockBusy = true;
+  if(btnEl) btnEl.disabled = true;
+  setUnlockMsg(msgEl, t('驗證緊解鎖碼…', 'Verifying your unlock code…'), 'info');
+  var deviceId = ensureDeviceId();
+  var variants = codeVariants(rawCode);
+  function attempt(i){
+    return verifyOnServer(variants[i], deviceId).then(function(data){
+      if(data && data.ok === true) return 'ok';
+      if(data && data.error === 'already_activated') return 'already';
+      if(data && data.error === 'invalid_code'){
+        return i + 1 < variants.length ? attempt(i + 1) : 'invalid';
+      }
+      return 'network';
+    }, function(){
+      return 'network';
+    });
+  }
+  return attempt(0).then(function(result){
+    ui.unlockBusy = false;
+    if(btnEl) btnEl.disabled = false;
+    if(result === 'ok'){
+      state.unlocked = true;
+      ui.unlockError = '';
+      persistNow();
+      applyTheme();
+      renderAll();
+      flash(t('Pro 已解鎖，全部功能可以用喇。多謝支持！', 'Pro unlocked — everything is on. Thanks for your support!'));
+      showToast(t('Pro 已解鎖！', 'Pro unlocked!'));
+      var pro = document.getElementById('pro');
+      if(pro) pro.scrollIntoView({behavior:'smooth'});
+      return true;
+    }
+    if(result === 'already'){
+      setUnlockMsg(msgEl,
+        '此解鎖碼已被啟用，如已購買請聯絡賣家 / This code has already been activated. Contact the seller if you purchased it.',
+        'err');
+    }else if(result === 'invalid'){
+      setUnlockMsg(msgEl,
+        t('呢條解鎖碼唔正確，請檢查有冇打錯字（留意 O 同 0、I 同 1）。',
+          'That unlock code is not correct — check for typos (watch O vs 0, I vs 1).'),
+        'err');
+    }else{
+      setUnlockMsg(msgEl,
+        t('需要網絡連接驗證，請稍後再試。',
+          'A network connection is needed to verify your code. Please try again later.'),
+        'err');
+    }
+    return false;
+  });
+}
+function openUnlockModal(featureName){
+  document.getElementById('modalRoot').innerHTML =
+    '<div class="overlay" id="unlockOverlay">' +
+      '<div class="dialog" role="dialog" aria-modal="true" aria-label="' + t('解鎖 Pro', 'Unlock Pro') + '" tabindex="-1">' +
+        '<div class="dialog-head"><div class="grow">' +
+          '<h3 class="serif">' + icon('crown') + t('{0}係 Pro 功能', '{0} is a Pro feature', esc(featureName)) + '</h3>' +
+          '<p>' + t('一次性 HK$28（頭 20 位 HK$18）解鎖全部 Pro 功能：盲注計時器、數籌碼器、歷史統計、常用名單、牌枱主題同結算圖。',
+            'One payment of HK$28 (about US$4; first 20 buyers HK$18, about US$2.5) unlocks every Pro feature: blind timer, chip counter, history stats, regular players, table themes and the settlement image.') + '</p>' +
+        '</div>' +
+        '<div class="nav-btns"><button type="button" id="unlockClose" aria-label="' + t('關閉', 'Close') + '">' + icon('x') + '</button></div></div>' +
+        '<div class="dialog-body">' +
+          '<form class="unlock-form" id="unlockModalForm">' +
+            '<input class="input" id="unlockModalInput" placeholder="' + t('輸入解鎖碼（例如 PKR-XXXX-XXXX）', 'Enter unlock code (e.g. PKR-XXXX-XXXX)') + '" ' +
+              'aria-label="' + t('Pro 解鎖碼', 'Pro unlock code') + '" autocomplete="off" autocapitalize="characters" spellcheck="false" />' +
+            '<button type="submit" class="btn-gold" id="unlockModalBtn">' + icon('lock') + t('解鎖', 'Unlock') + '</button>' +
+          '</form>' +
+          '<p class="unlock-msg" id="unlockModalMsg" role="status"></p>' +
+          fpsBoxHtml('fpsCopyModalBtn') +
+          intlBoxHtml() +
+          '<p class="buy-note">' + t('未有解鎖碼？用上面 FPS 號碼付款 HK$28（頭 20 位買家 HK$18），付款後將截圖傳俾賣家核對，收到解鎖碼後入碼即刻解鎖。每條解鎖碼只可啟用一部裝置，換機前請先匯出備份，喺新裝置匯入後再入返同一條碼。美金價只供參考，最終金額以賣家確認為準。',
+            'No code yet? Pay HK$28 (HK$18 for the first 20 buyers) to the FPS number above, or contact the seller for PayPal / international payment, then send your payment screenshot to receive a code. Enter it here to unlock instantly. Each unlock code activates one device only — export a backup before changing device, import it there, then enter the same code again. US$ prices are a guide; the seller confirms the final amount.') + '</p>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  document.body.style.overflow = 'hidden';
+  var overlay = document.getElementById('unlockOverlay');
+  overlay.addEventListener('mousedown', function(e){
+    if(e.target === overlay) closeUnlockModal();
+  });
+  bindFpsCopy('fpsCopyModalBtn');
+  document.getElementById('unlockClose').onclick = closeUnlockModal;
+  document.getElementById('unlockModalForm').onsubmit = function(e){
+    e.preventDefault();
+    tryUnlock(
+      document.getElementById('unlockModalInput').value,
+      document.getElementById('unlockModalMsg'),
+      document.getElementById('unlockModalBtn')
+    ).then(function(ok){
+      if(ok) closeUnlockModal();
+    });
+  };
+  var inp = document.getElementById('unlockModalInput');
+  if(inp) inp.focus();
+}
+function closeUnlockModal(){
+  document.getElementById('modalRoot').innerHTML = '';
+  document.body.style.overflow = '';
+}
+
+/* ================= Init ================= */
+function renderAll(){
+  renderChrome();
+  renderPill();
+  renderSetup();
+  renderGame();
+  renderHistory();
+  renderPro();
+}
+loadState();
+ensureDeviceId();
+document.getElementById('langZh').onclick = function(){ setLang('zh'); };
+document.getElementById('langEn').onclick = function(){ setLang('en'); };
+applyTheme();
+timer.secondsLeft = timerDuration();
+renderAll();
+document.getElementById('importFile').addEventListener('change', function(e){
+  var file = e.target.files && e.target.files[0];
+  if(file) importBackup(file);
+  e.target.value = '';
+});
+</script>
+</body>
+</html>
