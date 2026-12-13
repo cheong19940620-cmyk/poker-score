@@ -305,10 +305,9 @@
   .price-row{display:flex;align-items:baseline;gap:.75rem;flex-wrap:wrap;margin:.5rem 0 1rem}
   .price{font-size:2.5rem;font-weight:900;color:var(--accent);font-variant-numeric:tabular-nums;line-height:1}
   .price-note{font-size:.875rem;color:var(--dim)}
-  .early{
-    display:inline-block;border-radius:9999px;background:color-mix(in srgb, var(--accent) 18%, transparent);
-    color:var(--win);padding:.25rem .625rem;font-size:.8125rem;font-weight:800;
-  }
+  .payme-btn{flex:1 1 100%;font-size:1rem;font-weight:900;min-height:3.25rem}
+  .tg-link{color:var(--accent);font-weight:800;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
+  .tg-link:hover{filter:brightness(1.15)}
   .feature-list{list-style:none;margin:0 0 1.25rem;padding:0;display:grid;grid-template-columns:1fr;gap:.625rem}
   @media(min-width:640px){.feature-list{grid-template-columns:1fr 1fr}}
   .feature-list li{display:flex;gap:.625rem;align-items:flex-start;font-size:.9375rem}
@@ -1298,6 +1297,7 @@ var PRO_FEATURES = [
 ];
 function featText(pair){ return LANG === 'en' ? pair[1] : pair[0]; }
 
+var TG_LINK = '<a class="tg-link" href="https://t.me/Whc1994" target="_blank" rel="noopener noreferrer">t.me/Whc1994</a>';
 function fpsBoxHtml(copyBtnId){
   return '<div class="fps-box">' +
     '<div class="fps-info">' +
@@ -1306,12 +1306,17 @@ function fpsBoxHtml(copyBtnId){
       '<p class="fps-name">' + t('收款人：Whc', 'Payee: Whc') + '</p>' +
     '</div>' +
     '<button type="button" class="btn-ghost fps-copy" id="' + copyBtnId + '">' + icon('copy') + t('複製號碼', 'Copy number') + '</button>' +
+    '<a class="btn-gold payme-btn" href="https://payme.hsbc/lucius1994" target="_blank" rel="noopener noreferrer">' +
+      t('一按即 PayMe！付款 HK$28', 'Pay with PayMe · HK$28') + icon('arrowRight') + '</a>' +
   '</div>';
 }
 function intlBoxHtml(){
   return '<div class="intl-box"><p>' +
-    t('<b>海外買家：</b>冇香港 FPS 都買到——付款前先聯絡賣家，問 PayPal 或其他國際付款方式，確認金額（約 US$4，頭 20 位約 US$2.5）之後先付款，唔好直接入錢去上面號碼。',
-      '<b>Outside Hong Kong?</b> No FPS needed — contact the seller before paying to arrange PayPal or another international payment option. Confirm the amount first (about US$4, or about US$2.5 for the first 20 buyers); please do not send money to the FPS number above from overseas.') +
+    t('<b>海外買家：</b>冇香港 FPS 都買到——付款前先經 Telegram ',
+      '<b>Outside Hong Kong?</b> No FPS needed — contact the seller on Telegram ') +
+    TG_LINK +
+    t(' 聯絡賣家，問 PayPal 或其他國際付款方式，確認金額（約 US$4）之後先付款，唔好直接入錢去上面號碼。',
+      ' before paying to arrange PayPal or another international payment option. Confirm the amount first (about US$4); please do not send money to the FPS number above from overseas.') +
     '</p></div>';
 }
 function bindFpsCopy(copyBtnId){
@@ -1353,8 +1358,7 @@ function renderPro(){
         '<h3 class="serif">' + icon('key') + t('解鎖 Pro', 'Unlock Pro') + '</h3>' +
         '<div class="price-row">' +
           '<span class="price serif">HK$28</span>' +
-          '<span class="price-note">' + t('一次性，永久使用（約 US$4）', 'One-time, yours forever (about US$4)') + '</span>' +
-          '<span class="early">' + t('頭 20 位買家 HK$18（約 US$2.5）', 'First 20 buyers HK$18 (about US$2.5)') + '</span>' +
+          '<span class="price-note">' + t('一律 HK$28 · 一次性，永久使用（約 US$4）', 'HK$28 for everyone · one-time, yours forever (about US$4)') + '</span>' +
         '</div>' +
         '<ul class="feature-list">' + PRO_FEATURES.map(function(f){
           return '<li>' + icon(f.icon) + '<span style="color:var(--text)"><b>' + featText(f.title) + '</b><span>' + featText(f.desc) + '</span></span></li>';
@@ -1368,8 +1372,11 @@ function renderPro(){
         fpsBoxHtml('fpsCopyBtn') +
         intlBoxHtml() +
         '<p class="buy-note">' +
-        t('點買：用上面 FPS 號碼付款 HK$28（頭 20 位買家 HK$18），付款後將截圖傳俾賣家核對，收到解鎖碼後喺上面入碼即刻解鎖，呢部裝置會記住，之後離線都用得。每條解鎖碼只可啟用一部裝置。換手機或者清瀏覽器資料之前，請先用「匯出備份」留底，喺新裝置匯入備份後再入返同一條碼就得；冇備份嘅話請聯絡賣家重置。請自己留底條碼。美金價只供參考，最終金額以賣家確認為準。',
-          'How to buy: pay HK$28 (HK$18 for the first 20 buyers) to the FPS number above, or contact the seller for PayPal / international payment. Send the seller your payment screenshot; you will receive an unlock code — enter it above and Pro unlocks instantly on this device, and keeps working offline. Each unlock code activates one device only. Before changing phone or clearing browser data, export a backup and import it on the new device, then enter the same code again; without a backup, contact the seller to reset it. Keep your code safe. US$ prices are a guide; the seller confirms the final amount.') +
+        t('點買：一律 HK$28，用上面 PayMe 按鈕或者 FPS 號碼付款；付款後 cap 圖傳送至 Telegram ',
+          'How to buy: HK$28 for everyone — pay with the PayMe button or the FPS number above (outside Hong Kong, contact the seller for PayPal / international payment, about US$4). After paying, send a screenshot of your payment to Telegram ') +
+        TG_LINK +
+        t('，賣家核實後會俾解鎖碼俾你；收到後喺上面入碼即刻解鎖，呢部裝置會記住，之後離線都用得。每條解鎖碼只可啟用一部裝置。換手機或者清瀏覽器資料之前，請先用「匯出備份」留底，喺新裝置匯入備份後再入返同一條碼就得；冇備份嘅話請聯絡賣家重置。請自己留底條碼。美金價只供參考，最終金額以賣家確認為準。',
+          '; once the seller verifies it, you will receive an unlock code — enter it above and Pro unlocks instantly on this device, and keeps working offline. Each unlock code activates one device only. Before changing phone or clearing browser data, export a backup and import it on the new device, then enter the same code again; without a backup, contact the seller to reset it. Keep your code safe. US$ prices are a guide; the seller confirms the final amount.') +
         '</p>' +
       '</div>';
     bindFpsCopy('fpsCopyBtn');
@@ -2517,8 +2524,8 @@ function openUnlockModal(featureName){
       '<div class="dialog" role="dialog" aria-modal="true" aria-label="' + t('解鎖 Pro', 'Unlock Pro') + '" tabindex="-1">' +
         '<div class="dialog-head"><div class="grow">' +
           '<h3 class="serif">' + icon('crown') + t('{0}係 Pro 功能', '{0} is a Pro feature', esc(featureName)) + '</h3>' +
-          '<p>' + t('一次性 HK$28（頭 20 位 HK$18）解鎖全部 Pro 功能：盲注計時器、數籌碼器、歷史統計、常用名單、牌枱主題同結算圖。',
-            'One payment of HK$28 (about US$4; first 20 buyers HK$18, about US$2.5) unlocks every Pro feature: blind timer, chip counter, history stats, regular players, table themes and the settlement image.') + '</p>' +
+          '<p>' + t('一律 HK$28，一次性解鎖全部 Pro 功能：盲注計時器、數籌碼器、歷史統計、常用名單、牌枱主題同結算圖。',
+            'One payment of HK$28 (about US$4) unlocks every Pro feature: blind timer, chip counter, history stats, regular players, table themes and the settlement image.') + '</p>' +
         '</div>' +
         '<div class="nav-btns"><button type="button" id="unlockClose" aria-label="' + t('關閉', 'Close') + '">' + icon('x') + '</button></div></div>' +
         '<div class="dialog-body">' +
@@ -2530,8 +2537,11 @@ function openUnlockModal(featureName){
           '<p class="unlock-msg" id="unlockModalMsg" role="status"></p>' +
           fpsBoxHtml('fpsCopyModalBtn') +
           intlBoxHtml() +
-          '<p class="buy-note">' + t('未有解鎖碼？用上面 FPS 號碼付款 HK$28（頭 20 位買家 HK$18），付款後將截圖傳俾賣家核對，收到解鎖碼後入碼即刻解鎖。每條解鎖碼只可啟用一部裝置，換機前請先匯出備份，喺新裝置匯入後再入返同一條碼。美金價只供參考，最終金額以賣家確認為準。',
-            'No code yet? Pay HK$28 (HK$18 for the first 20 buyers) to the FPS number above, or contact the seller for PayPal / international payment, then send your payment screenshot to receive a code. Enter it here to unlock instantly. Each unlock code activates one device only — export a backup before changing device, import it there, then enter the same code again. US$ prices are a guide; the seller confirms the final amount.') + '</p>' +
+          '<p class="buy-note">' + t('未有解鎖碼？一律 HK$28，用上面 PayMe 按鈕或者 FPS 號碼付款；付款後 cap 圖傳送至 Telegram ',
+            'No code yet? HK$28 for everyone — pay with the PayMe button or the FPS number above (outside Hong Kong, contact the seller for PayPal / international payment, about US$4). After paying, send a screenshot of your payment to Telegram ') +
+            TG_LINK +
+            t('，賣家核實後會俾解鎖碼俾你，入碼即刻解鎖。每條解鎖碼只可啟用一部裝置，換機前請先匯出備份，喺新裝置匯入後再入返同一條碼。美金價只供參考，最終金額以賣家確認為準。',
+              '; once the seller verifies it, you will receive an unlock code. Enter it here to unlock instantly. Each unlock code activates one device only — export a backup before changing device, import it there, then enter the same code again. US$ prices are a guide; the seller confirms the final amount.') + '</p>' +
         '</div>' +
       '</div>' +
     '</div>';
