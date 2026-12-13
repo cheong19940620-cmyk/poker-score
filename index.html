@@ -1795,26 +1795,115 @@ function saveToHistory(){
 }
 
 /* ================= Settlement outputs ================= */
-function settlementText(){
-  if(!state.game) return '';
-  var rows = computeRows(state.game);
-  var transfers = settle(rows);
-  var tot = totals();
-  var lines = [t('每粒籌碼 {0}', 'Per chip: {0}', fmtMoney(state.game.chipValue))];
-  rows.forEach(function(r){
-    lines.push(t('{0}：{1}（買入 {2} → 剩 {3}）', '{0}: {1} (buy-in {2} → left {3})',
-      r.name, signed(r.netMoney, fmtMoney), fmtChips(r.buyInChips), fmtChips(r.finalChips)));
+function round2(v){ return Number(Number(v || 0).toFixed(2)); }
+function localDateTime(value){
+  var d = value instanceof Date ? value : new Date(value);
+  if(isNaN(d.getTime())) return '';
+  return d.toLocaleString(LANG === 'en' ? 'en-GB' : 'zh-HK',{
+    year:'numeric', month:'numeric', day:'numeric',
+    hour:'2-digit', minute:'2-digit', hour12:false
   });
+}
+function fileStamp(d){
+  function pad(n){ return ('0' + n).slice(-2); }
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
+    '-' + pad(d.getHours()) + pad(d.getMinutes());
+}
+function gameTotals(game){
+  var rows = computeRows(game);
+  var totalBuyIn = rows.reduce(function(s,r){return s + r.buyInChips;}, 0);
+  var totalFinal = rows.reduce(function(s,r){return s + r.finalChips;}, 0);
+  return {rows:rows, totalBuyIn:totalBuyIn, totalFinal:totalFinal, diff:totalFinal - totalBuyIn};
+}
+function resultLabel(netChips){
+  return netChips > 0.0001 ? t('贏', 'Won') : netChips < -0.0001 ? t('輸', 'Lost') : t('平手', 'Even');
+}
+/* Human-readable settlement for any game (current or saved): date, chip
+   value, every player's buy-in / remaining / net in chips and HKD, totals,
+   and the who-pays-whom list. Used by Copy settlement and embedded in the
+   backup file's summary so the export reads clearly when opened directly. */
+function settlementTextFor(game, dateValue){
+  if(!game) return '';
+  var tot = gameTotals(game);
+  var transfers = settle(tot.rows);
+  var lines = [];
+  var when = dateValue ? localDateTime(dateValue) : '';
+  lines.push(when
+    ? t('Poker 結算（{0}）', 'Poker settlement ({0})', when)
+    : t('Poker 結算', 'Poker settlement'));
+  lines.push(t('每粒籌碼 {0}', 'Per chip: {0}', fmtMoney(game.chipValue)));
+  tot.rows.forEach(function(r){
+    lines.push(t('{0}：{1} {2}（買入 {3} 粒 → 剩 {4} 粒，輸贏 {5} 粒）',
+      '{0}: {1} {2} (buy-in {3} chips → left {4} chips, net {5} chips)',
+      r.name, resultLabel(r.netChips), signed(r.netMoney, fmtMoney),
+      fmtChips(r.buyInChips), fmtChips(r.finalChips), signed(r.netChips, fmtChips)));
+  });
+  lines.push(t('總買入 {0} 粒 · 總剩餘 {1} 粒',
+    'Total buy-in {0} chips · total remaining {1} chips',
+    fmtChips(tot.totalBuyIn), fmtChips(tot.totalFinal)));
+  lines.push('', t('邊個俾邊個：', 'Who pays whom:'));
   if(transfers.length){
-    lines.push('', t('邊個俾邊個：', 'Who pays whom:'));
     transfers.forEach(function(tr){
       lines.push(t('{0} → {1}：{2}', '{0} → {1}: {2}', tr.from, tr.to, fmtMoney(tr.amount)));
     });
+  }else{
+    lines.push(t('無需付款（全場打和，或者未入齊數）。', 'No payments needed (exactly even, or figures not entered yet).'));
   }
   if(Math.abs(tot.diff) > 0.0001){
-    lines.push('', t('注意：全場差 {0} 粒籌碼未對齊。', 'Note: chip totals are out by {0}.', signed(tot.diff, fmtChips)));
+    lines.push('', t('注意：全場差 {0} 粒籌碼未對齊，請檢查買入同剩餘數字。',
+      'Note: chip totals are out by {0} chips — check the buy-in and remaining figures.',
+      signed(tot.diff, fmtChips)));
   }
   return lines.join('\n');
+}
+function settlementText(){
+  if(!state.game) return '';
+  return settlementTextFor(state.game, new Date());
+}
+/* Structured, readable summary of one game for the backup file: computed
+   per-player results and settlement transfers, not just raw inputs. */
+function gameSummary(game, dateValue){
+  if(!game) return null;
+  var tot = gameTotals(game);
+  var transfers = settle(tot.rows);
+  var date = dateValue ? new Date(dateValue) : null;
+  return {
+    date: date && !isNaN(date.getTime()) ? date.toISOString() : null,
+    dateLocal: dateValue ? localDateTime(dateValue) : '',
+    chipValueHKD: round2(game.chipValue),
+    playerCount: tot.rows.length,
+    totalBuyInChips: round2(tot.totalBuyIn),
+    totalBuyInHKD: round2(tot.totalBuyIn * game.chipValue),
+    totalRemainingChips: round2(tot.totalFinal),
+    totalRemainingHKD: round2(tot.totalFinal * game.chipValue),
+    chipDifference: round2(tot.diff),
+    balanced: Math.abs(tot.diff) <= 0.0001,
+    players: tot.rows.map(function(r){
+      return {
+        name: r.name,
+        buyInChips: round2(r.buyInChips),
+        buyInHKD: round2(r.buyInChips * game.chipValue),
+        remainingChips: round2(r.finalChips),
+        remainingHKD: round2(r.finalChips * game.chipValue),
+        netChips: round2(r.netChips),
+        netHKD: round2(r.netMoney),
+        result: resultLabel(r.netChips),
+        summaryText: t('{0}：{1} {2}（買入 {3} 粒 → 剩 {4} 粒，輸贏 {5} 粒）',
+          '{0}: {1} {2} (buy-in {3} chips → left {4} chips, net {5} chips)',
+          r.name, resultLabel(r.netChips), signed(r.netMoney, fmtMoney),
+          fmtChips(r.buyInChips), fmtChips(r.finalChips), signed(r.netChips, fmtChips))
+      };
+    }),
+    settlementTransfers: transfers.map(function(tr){
+      return {
+        from: tr.from,
+        to: tr.to,
+        amountHKD: round2(tr.amount),
+        summaryText: t('{0} → {1}：{2}', '{0} → {1}: {2}', tr.from, tr.to, fmtMoney(tr.amount))
+      };
+    }),
+    readableText: settlementTextFor(game, dateValue)
+  };
 }
 function copySettlement(){
   var text = settlementText();
@@ -1841,22 +1930,54 @@ function fallbackCopy(text){
   try{ document.execCommand('copy'); }catch(e){}
   ta.remove();
 }
+function csvCell(v){
+  var s = String(v == null ? '' : v);
+  return /[",\n]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s;
+}
 function exportCsv(){
   if(!state.game) return;
-  var rows = computeRows(state.game);
+  var now = new Date();
+  var tot = gameTotals(state.game);
+  var rows = tot.rows;
   var transfers = settle(rows);
-  var lines = [t('玩家,買入籌碼,剩餘籌碼,輸贏籌碼,每粒港幣,輸贏港幣',
-    'Player,Buy-in chips,Remaining chips,Net chips,Per chip (HKD),Net (HKD)')];
+  var lines = [
+    [t('Poker 結算', 'Poker settlement')].map(csvCell).join(','),
+    [t('匯出日期', 'Exported'), localDateTime(now)].map(csvCell).join(','),
+    [t('每粒籌碼（港幣）', 'Per chip (HKD)'), round2(state.game.chipValue)].map(csvCell).join(','),
+    '',
+    t('玩家,買入籌碼,買入港幣,剩餘籌碼,剩餘港幣,輸贏籌碼,輸贏港幣,結果',
+      'Player,Buy-in chips,Buy-in (HKD),Remaining chips,Remaining (HKD),Net chips,Net (HKD),Result')
+  ];
   rows.forEach(function(r){
-    lines.push(['"' + r.name.replace(/"/g,'""') + '"', r.buyInChips, r.finalChips,
-      r.netChips, state.game.chipValue, r.netMoney.toFixed(2)].join(','));
+    lines.push([r.name, round2(r.buyInChips), round2(r.buyInChips * state.game.chipValue),
+      round2(r.finalChips), round2(r.finalChips * state.game.chipValue),
+      round2(r.netChips), round2(r.netMoney), resultLabel(r.netChips)].map(csvCell).join(','));
   });
-  lines.push('', t('付款人,收款人,金額(HKD)', 'Payer,Receiver,Amount (HKD)'));
-  transfers.forEach(function(t){
-    lines.push(['"' + t.from.replace(/"/g,'""') + '"',
-      '"' + t.to.replace(/"/g,'""') + '"', t.amount.toFixed(2)].join(','));
-  });
-  download('poker-result-' + Date.now() + '.csv', '\ufeff' + lines.join('\n'), 'text/csv;charset=utf-8');
+  lines.push([t('總計', 'Total'), round2(tot.totalBuyIn),
+    round2(tot.totalBuyIn * state.game.chipValue), round2(tot.totalFinal),
+    round2(tot.totalFinal * state.game.chipValue), round2(tot.diff),
+    round2(tot.diff * state.game.chipValue),
+    Math.abs(tot.diff) <= 0.0001 ? t('已對齊', 'Balanced') : t('未對齊', 'Out of balance')
+  ].map(csvCell).join(','));
+  lines.push('', t('結算：邊個俾邊個', 'Settlement: who pays whom'),
+    t('付款人,收款人,金額(HKD),說明', 'Payer,Receiver,Amount (HKD),Description'));
+  if(transfers.length){
+    transfers.forEach(function(tr){
+      lines.push([tr.from, tr.to, round2(tr.amount),
+        t('{0} 俾 {1} {2}', '{0} pays {1} {2}', tr.from, tr.to, fmtMoney(tr.amount))
+      ].map(csvCell).join(','));
+    });
+  }else{
+    lines.push([t('無需付款（全場打和，或者未入齊數）',
+      'No payments needed (exactly even, or figures not entered yet)')].map(csvCell).join(','));
+  }
+  if(Math.abs(tot.diff) > 0.0001){
+    lines.push('', [t('注意：全場差 {0} 粒籌碼未對齊，請檢查買入同剩餘數字。',
+      'Note: chip totals are out by {0} chips — check the buy-in and remaining figures.',
+      signed(tot.diff, fmtChips))].map(csvCell).join(','));
+  }
+  download('poker-result-' + fileStamp(now) + '.csv', '\ufeff' + lines.join('\n'), 'text/csv;charset=utf-8');
+  flash(t('CSV 已匯出，入面有每人輸贏同邊個俾邊個。', 'CSV exported with each player’s result and who pays whom.'));
 }
 function downloadSettlementImage(){
   if(!state.game) return;
@@ -1968,19 +2089,35 @@ function saveBlob(blob, filename){
 
 /* ================= Backup ================= */
 function exportBackup(){
+  var now = new Date();
+  /* The summary comes first so opening the file shows the important data
+     straight away: each player's buy-in, remaining chips, net result in
+     chips and HKD, and the who-pays-whom transfers, for the current game
+     and every saved game. The raw game/history/setup/pro fields below it
+     are unchanged and are what Import backup restores from (older backups
+     without a summary still import, and this file imports into older
+     versions, which simply ignore the summary). */
   var backup = {
     app: 'poker-chip-scorer',
+    exportedAt: now.toISOString(),
+    exportedAtLocal: localDateTime(now),
+    summary: {
+      note: '可讀結算摘要：currentGame 係今局，savedGames 係已儲存嘅每一局；每局都有日期、每粒籌碼面值、每位玩家買入／剩餘／輸贏（籌碼同港幣）同邊個俾邊個嘅轉賬清單，readableText 係可以直接睇嘅文字版。匯入還原用下面 game／history 等原始數據。' +
+        ' / Readable settlement summary: currentGame is the game in progress and savedGames are the saved games; each has its date, chip value, every player’s buy-in / remaining / net result in chips and HKD, and the who-pays-whom transfers, with readableText as plain text. Import restores from the raw game/history fields below.',
+      currentGame: gameSummary(state.game, now),
+      savedGames: state.history.map(function(h){ return gameSummary(h, h.savedAt); })
+    },
     lang: state.lang,
     deviceId: ensureDeviceId(),
-    exportedAt: new Date().toISOString(),
     game: state.game,
     history: state.history,
     setup: state.setup,
     pro: state.pro
   };
-  download('poker-backup-' + Date.now() + '.json',
+  download('poker-backup-' + fileStamp(now) + '.json',
     JSON.stringify(backup, null, 2), 'application/json;charset=utf-8');
-  flash(t('備份已匯出，換裝置時用「匯入備份」還原。', 'Backup exported — use Import backup on the new device to restore.'));
+  flash(t('備份已匯出，開個檔案就睇到每人輸贏同邊個俾邊個；換裝置時用「匯入備份」還原。',
+    'Backup exported — open it to see each player’s result and who pays whom; use Import backup on the new device to restore.'));
 }
 function importBackup(file){
   var reader = new FileReader();
